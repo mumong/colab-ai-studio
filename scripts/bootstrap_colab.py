@@ -10,6 +10,7 @@ from common import setup_env
 GROUPS = {
     "tts": [
         "qwen-tts>=0.1.1",
+        "transformers==4.57.3",
         "soundfile",
         "pydub",
         "scipy",
@@ -64,11 +65,18 @@ def ensure_uv() -> str:
     return "uv"
 
 
-def install_group(group: str) -> None:
+def install_group(group: str, isolated: bool = False) -> None:
     uv = ensure_uv()
     pkgs = GROUPS[group]
-    print(f"[Bootstrap] Installing '{group}' dependencies via uv (cached on Drive)...", flush=True)
-    cmd = [uv, "pip", "install", "--system", "-q", *pkgs]
+    if isolated:
+        venv_dir = f"/content/venvs/{group}"
+        print(f"[Bootstrap] Creating isolated venv {venv_dir} (inheriting Torch/CUDA)...", flush=True)
+        subprocess.run([uv, "venv", venv_dir, "--system-site-packages", "--quiet"], check=True)
+        py = f"{venv_dir}/bin/python"
+        cmd = [uv, "pip", "install", "--python", py, "-q", *pkgs]
+    else:
+        print(f"[Bootstrap] Installing '{group}' dependencies via uv (cached on Drive)...", flush=True)
+        cmd = [uv, "pip", "install", "--system", "-q", *pkgs]
     subprocess.run(cmd, check=True)
     print(f"[Bootstrap] '{group}' ready.", flush=True)
 
@@ -81,12 +89,17 @@ def main() -> None:
         choices=list(GROUPS.keys()) + ["all"],
         help="Dependency groups to install.",
     )
+    parser.add_argument(
+        "--isolated",
+        action="store_true",
+        help="Install each group into an isolated /content/venvs/<group> inheriting system Torch/CUDA.",
+    )
     args = parser.parse_args()
     setup_env(require_drive=False)
 
     targets = list(GROUPS.keys()) if "all" in args.groups else args.groups
     for g in targets:
-        install_group(g)
+        install_group(g, isolated=args.isolated)
 
 
 if __name__ == "__main__":

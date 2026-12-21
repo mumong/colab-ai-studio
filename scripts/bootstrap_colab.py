@@ -17,6 +17,8 @@ GROUPS = {
     "whisper": [
         "faster-whisper>=1.2.0",
         "opencc-python-reimplemented",
+        "nvidia-cublas-cu12",
+        "nvidia-cudnn-cu12",
     ],
     "mineru": [
         "mineru[torch]>=4.0,<5",

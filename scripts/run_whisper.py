@@ -9,7 +9,11 @@ Features:
 """
 
 import argparse
+import ctypes
+import glob
+import os
 import re
+import site
 import subprocess
 import time
 from dataclasses import dataclass
@@ -20,6 +24,29 @@ import numpy as np
 import torch
 
 from common import ensure_ffmpeg, load_config, print_gpu_info, setup_env
+
+
+def preload_cuda12_libs() -> None:
+    """Preload pip-installed CUDA 12 cuBLAS/cuDNN libs so CTranslate2 works on CUDA 13 Colab VMs."""
+    search_roots = list(site.getsitepackages()) + [site.getusersitepackages()]
+    lib_patterns = [
+        "nvidia/cublas/lib/libcublasLt.so.12*",
+        "nvidia/cublas/lib/libcublas.so.12*",
+        "nvidia/cudnn/lib/libcudnn_ops.so.9*",
+        "nvidia/cudnn/lib/libcudnn_cnn.so.9*",
+        "nvidia/cudnn/lib/libcudnn.so.9*",
+    ]
+    loaded = set()
+    for root in search_roots:
+        for pat in lib_patterns:
+            for match in sorted(glob.glob(os.path.join(root, pat))):
+                real = os.path.realpath(match)
+                if real not in loaded:
+                    try:
+                        ctypes.CDLL(real, mode=ctypes.RTLD_GLOBAL)
+                        loaded.add(real)
+                    except OSError:
+                        pass
 
 
 def decode_media_to_16k_mono(media_path: Path) -> np.ndarray:
@@ -159,6 +186,7 @@ def transcribe(
     to_simplified: bool = True,
     initial_prompt: str = "以下是普通话口播内容，请使用规范简体中文和准确标点。",
 ) -> dict:
+    preload_cuda12_libs()
     from faster_whisper import WhisperModel
 
     cfg = load_config()

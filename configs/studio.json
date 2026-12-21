@@ -1,0 +1,25 @@
+{
+  "drive_root": "/content/drive/MyDrive/colab-ai-studio",
+  "hf_cache": "/content/drive/MyDrive/colab-ai-studio/hf_cache",
+  "uv_cache": "/content/drive/MyDrive/colab-ai-studio/uv_cache",
+  "repos_dir": "/content/drive/MyDrive/colab-ai-studio/repos",
+  "models": {
+    "tts_base": "Qwen/Qwen3-TTS-12Hz-1.7B-Base",
+    "tts_custom": "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice",
+    "whisper_accurate": "Systran/faster-whisper-large-v3",
+    "whisper_fast": "deepdml/faster-whisper-large-v3-turbo-ct2",
+    "image_primary": "Tongyi-MAI/Z-Image-Turbo",
+    "image_secondary": "black-forest-labs/FLUX.2-klein-4B"
+  },
+  "defaults": {
+    "tts_speaker": "Dylan",
+    "tts_language": "Chinese",
+    "rvc_sample_rate": 48000,
+    "rvc_f0_method": "rmvpe",
+    "rvc_embedder": "contentvec",
+    "whisper_max_chars_per_line": 16,
+    "mineru_tier": "standard",
+    "image_steps": 9,
+    "image_guidance": 0.0
+  }
+}

@@ -10,14 +10,29 @@ Features:
 
 import argparse
 import re
+import subprocess
 import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import List, Optional
 
+import numpy as np
 import torch
 
-from common import load_config, print_gpu_info, setup_env
+from common import ensure_ffmpeg, load_config, print_gpu_info, setup_env
+
+
+def decode_media_to_16k_mono(media_path: Path) -> np.ndarray:
+    """Decode any audio/video via FFmpeg to 16kHz float32 mono numpy array (immune to PyAV version breakage)."""
+    ensure_ffmpeg()
+    cmd = [
+        "ffmpeg", "-nostdin", "-threads", "0", "-loglevel", "error",
+        "-i", str(media_path),
+        "-f", "s16le", "-ac", "1", "-acodec", "pcm_s16le", "-ar", "16000",
+        "-",
+    ]
+    res = subprocess.run(cmd, capture_output=True, check=True)
+    return np.frombuffer(res.stdout, np.int16).astype(np.float32) / 32768.0
 
 
 @dataclass
@@ -159,8 +174,9 @@ def transcribe(
     model = WhisperModel(model_id, device=device, compute_type=compute_type)
     print(f"[Whisper] Loaded in {time.time() - t0:.1f}s", flush=True)
 
+    audio_np = decode_media_to_16k_mono(media_path)
     segments_gen, info = model.transcribe(
-        str(media_path),
+        audio_np,
         language=None if language == "auto" else language,
         beam_size=5,
         vad_filter=True,

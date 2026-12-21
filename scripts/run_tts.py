@@ -78,7 +78,10 @@ def synthesize(
     model_id = cfg["models"]["tts_base"] if mode == "clone" else cfg["models"]["tts_custom"]
     attn_impl = pick_attn_impl()
     device = "cuda:0" if torch.cuda.is_available() else "cpu"
-    dtype = torch.bfloat16 if torch.cuda.is_available() else torch.float32
+    if torch.cuda.is_available():
+        dtype = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
+    else:
+        dtype = torch.float32
 
     t0 = time.time()
     print(f"[TTS] Loading {model_id} (attn={attn_impl}, dtype={dtype})...", flush=True)

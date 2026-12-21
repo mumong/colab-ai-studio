@@ -46,6 +46,7 @@ def generate_image(
         if torch.cuda.is_available()
         else 0.0
     )
+    dtype = torch.bfloat16 if (torch.cuda.is_available() and torch.cuda.is_bf16_supported()) else torch.float16
 
     t0 = time.time()
     if model_choice == "z-image-turbo":
@@ -54,23 +55,25 @@ def generate_image(
         repo_id = cfg["models"]["image_primary"]
         steps = steps if steps > 0 else 9
         guidance = guidance if guidance >= 0 else 0.0
-        print(f"[Image] Loading {repo_id} (bf16, VRAM={vram_gb:.1f}GB)...", flush=True)
-        pipe = ZImagePipeline.from_pretrained(repo_id, torch_dtype=torch.bfloat16)
+        print(f"[Image] Loading {repo_id} ({dtype}, VRAM={vram_gb:.1f}GB)...", flush=True)
+        pipe = ZImagePipeline.from_pretrained(repo_id, torch_dtype=dtype)
     elif model_choice == "flux2-klein":
         from diffusers import Flux2KleinPipeline
 
         repo_id = cfg["models"]["image_secondary"]
         steps = steps if steps > 0 else 4
         guidance = guidance if guidance >= 0 else 1.0
-        print(f"[Image] Loading {repo_id} (bf16, VRAM={vram_gb:.1f}GB)...", flush=True)
-        pipe = Flux2KleinPipeline.from_pretrained(repo_id, torch_dtype=torch.bfloat16)
+        print(f"[Image] Loading {repo_id} ({dtype}, VRAM={vram_gb:.1f}GB)...", flush=True)
+        pipe = Flux2KleinPipeline.from_pretrained(repo_id, torch_dtype=dtype)
     else:
         raise ValueError(f"Unknown model choice: {model_choice}")
 
     if vram_gb >= 36.0:
         pipe.to("cuda")
-    else:
+    elif vram_gb >= 20.0:
         pipe.enable_model_cpu_offload()
+    else:
+        pipe.enable_sequential_cpu_offload()
 
     print(f"[Image] Loaded in {time.time() - t0:.1f}s. Generating {width}x{height} ({steps} steps)...", flush=True)
     gen_device = "cuda" if torch.cuda.is_available() else "cpu"

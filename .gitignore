@@ -9,3 +9,5 @@ __pycache__/
 *.index
 *.safetensors
 .env
+verified_samples/
+

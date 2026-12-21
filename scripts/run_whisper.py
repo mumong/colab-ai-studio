@@ -124,16 +124,30 @@ def split_segment_words(words, max_chars: int = 16, max_dur: float = 4.2, strip_
         hit_hard_punct = bool(re.search(r"[。！？!?；;，,]$", token.strip()))
 
         if buf_text and (visual_len(candidate) > max_chars or dur > max_dur):
-            cleaned = clean_caption_text(buf_text, strip_punct=strip_punct)
-            if cleaned:
-                entries.append(SubEntry(buf_start, buf_end, cleaned))
-            buf_text = token.lstrip()
-            buf_start = w.start
-            buf_end = w.end
+            # Prefer splitting on the last punctuation boundary inside buf_text to avoid cutting Chinese words in half
+            m_punct = list(re.finditer(r"[，。、；：！？,\.;:!]", buf_text))
+            if m_punct and m_punct[-1].end() >= len(buf_text) * 0.4 and m_punct[-1].end() < len(buf_text):
+                split_idx = m_punct[-1].end()
+                head = clean_caption_text(buf_text[:split_idx], strip_punct=strip_punct)
+                tail = buf_text[split_idx:].lstrip()
+                ratio = split_idx / max(len(buf_text), 1)
+                mid_t = buf_start + (buf_end - buf_start) * ratio
+                if head:
+                    entries.append(SubEntry(buf_start, mid_t, head))
+                buf_text = tail + token
+                buf_start = mid_t
+                buf_end = w.end
+            else:
+                cleaned = clean_caption_text(buf_text, strip_punct=strip_punct)
+                if cleaned:
+                    entries.append(SubEntry(buf_start, buf_end, cleaned))
+                buf_text = token.lstrip()
+                buf_start = w.start
+                buf_end = w.end
         else:
             buf_text = candidate
             buf_end = w.end
-            if hit_hard_punct and visual_len(buf_text) >= max_chars * 0.55:
+            if hit_hard_punct and visual_len(buf_text) >= max_chars * 0.45:
                 cleaned = clean_caption_text(buf_text, strip_punct=strip_punct)
                 if cleaned:
                     entries.append(SubEntry(buf_start, buf_end, cleaned))

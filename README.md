@@ -1,5 +1,7 @@
 # Colab AI Studio（口播语音 · RVC 音色 · 字幕 · MinerU PDF · 云端生图）
 
+> 新电脑 / Windows PC (WSL2) / Linux 一键复刻环境请直接查看 👉 **[PC 环境复刻配置手册（SETUP_PC.md）](./SETUP_PC.md)**
+
 一套基于 **Google Colab Ultra GPU（按需开机、跑完即停）+ Google Drive（持久化模型与数据）+ GitHub 私有仓库（代码与脚本）** 的个人全栈 AI 创作工作室。
 
 ## 核心架构

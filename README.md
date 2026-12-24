@@ -25,6 +25,7 @@
 | **高精度中文字幕** | `faster-whisper` (`large-v3` + `large-v3-turbo`) | VAD 防幻觉 + 词级时间戳 + 16字智能断行 + 输出 SRT/ASS/TXT |
 | **复杂 PDF 解析** | `MinerU 4.x` (`mineru[torch]>=4.0`, `mineru-kit parse`) | VLM 视觉解析，精准还原多栏排版、表格、LaTeX 公式与插图 |
 | **比肩 Midjourney 生图** | `Tongyi-MAI/Z-Image-Turbo` (6B S3-DiT) + `ComfyUI` | 9 步极速出图，电影级写实光影，原生中英文理解，Apache 2.0 无需审批 |
+| **开源云端音乐生成 (Flow 6)** | `ACE-Step/acestep-v15-xl-turbo-diffusers` / `facebook/musicgen-medium` | 8 步 48kHz 立体声人声/纯音乐生成，原生吃 Colab GPU 额度，自动 `-14 LUFS` 响度规范 |
 
 ## 口播“个人音色 + 感情丰富”双轨路线
 
@@ -60,4 +61,29 @@ python scripts/run_image.py \
 
 # 6. 临时打开 ComfyUI 可视化界面（Cloudflare Tunnel HTTPS，用完记得 colab stop）
 python scripts/run_comfyui.py
+
+# 7. 云端音乐生成 (Flow 6: ACE-Step 1.5 XL Turbo 或 MusicGen)
+python scripts/run_music.py \
+  --prompt "warm lo-fi acoustic piano beat, calm chill" \
+  --instrumental --duration 30 \
+  --output /content/drive/MyDrive/colab-ai-studio/outputs/music/demo.mp3
+```
+
+## 原生 Windows PowerShell 调度（无需 WSL2）
+
+```powershell
+# 查看余额与会话 / 一键全停
+.\local\studio.ps1 usage
+.\local\studio.ps1 sessions
+.\local\studio.ps1 stop
+
+# 零 Drive 挂载极速跑单次任务（自动上传脚本 -> T4 执行 -> 下载产物 -> 自动停机）
+.\local\studio.ps1 run-local T4 scripts/run_music.py --out-remote /content/demo.wav --out-local .\demo.wav -- --model musicgen --prompt "warm lo-fi piano" --duration 15 --output /content/demo.wav
+
+# 通过 rclone 直接 CRUD Google Drive (首次先执行 drive auth 完成一次浏览器 OAuth)
+.\local\studio.ps1 drive auth
+.\local\studio.ps1 drive ls
+
+# 自动注入系统代理与 .env API Key 调用 gemini-api
+.\local\studio.ps1 gemini tts "你好世界" --out .\hello.wav
 ```

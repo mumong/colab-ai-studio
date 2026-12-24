@@ -9,7 +9,9 @@
     "whisper_accurate": "Systran/faster-whisper-large-v3",
     "whisper_fast": "deepdml/faster-whisper-large-v3-turbo-ct2",
     "image_primary": "Tongyi-MAI/Z-Image-Turbo",
-    "image_secondary": "black-forest-labs/FLUX.2-klein-4B"
+    "image_secondary": "black-forest-labs/FLUX.2-klein-4B",
+    "music_primary": "ACE-Step/acestep-v15-xl-turbo-diffusers",
+    "music_fallback": "facebook/musicgen-medium"
   },
   "defaults": {
     "tts_speaker": "Dylan",
@@ -20,6 +22,8 @@
     "whisper_max_chars_per_line": 16,
     "mineru_tier": "standard",
     "image_steps": 9,
-    "image_guidance": 0.0
+    "image_guidance": 0.0,
+    "music_duration": 30.0,
+    "music_steps": 8
   }
 }

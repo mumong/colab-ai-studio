@@ -32,6 +32,16 @@ GROUPS = {
         "protobuf",
         "git+https://github.com/huggingface/diffusers.git",
     ],
+    "music": [
+        "transformers>=4.49.0",
+        "accelerate>=1.2.0",
+        "safetensors",
+        "sentencepiece",
+        "protobuf",
+        "soundfile",
+        "scipy",
+        "git+https://github.com/huggingface/diffusers.git",
+    ],
     "rvc": [
         "faiss-cpu",
         "librosa",

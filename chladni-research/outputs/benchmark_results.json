@@ -1,0 +1,801 @@
+{
+  "gpu": "Tesla T4",
+  "seeds": [
+    42,
+    123,
+    2026
+  ],
+  "unit_tests": {
+    "chladni_spatial_rms": 1.0,
+    "chladni_spatial_max_offdiag_dot": 5.12e-09,
+    "chladni_spectral_factorized_vs_materialized_max_diff": 1.43e-06,
+    "masked_adamw_wd05_max_w_drift": 0.0,
+    "masked_adamw_wd05_max_logit_drift": 0.0
+  },
+  "suite1_param_audit": {
+    "Dense-Seq": {
+      "trainable_params_total": 524288,
+      "active_params_per_task": 524288,
+      "non_analytic_basis_buffers": 0,
+      "total_stored_backbone_params": 524288
+    },
+    "Dense-EWC": {
+      "trainable_params_total": 524288,
+      "active_params_per_task": 524288,
+      "non_analytic_basis_buffers": 0,
+      "total_stored_backbone_params": 524288
+    },
+    "PSP-Random": {
+      "trainable_params_total": 524288,
+      "active_params_per_task": 524288,
+      "non_analytic_basis_buffers": 17920,
+      "total_stored_backbone_params": 542208
+    },
+    "Chladni-Spatial": {
+      "trainable_params_total": 524288,
+      "active_params_per_task": 524288,
+      "non_analytic_basis_buffers": 0,
+      "total_stored_backbone_params": 524288
+    },
+    "Spatial-RandMask": {
+      "trainable_params_total": 524288,
+      "active_params_per_task": 104857,
+      "non_analytic_basis_buffers": 0,
+      "total_stored_backbone_params": 524288
+    },
+    "LowRank-IsoParam": {
+      "trainable_params_total": 506880,
+      "active_params_per_task": 101376,
+      "non_analytic_basis_buffers": 0,
+      "total_stored_backbone_params": 506880
+    },
+    "Independent-Narrow": {
+      "trainable_params_total": 501760,
+      "active_params_per_task": 100352,
+      "non_analytic_basis_buffers": 0,
+      "total_stored_backbone_params": 501760
+    },
+    "RandOrth-Spectral": {
+      "trainable_params_total": 524288,
+      "active_params_per_task": 104857,
+      "non_analytic_basis_buffers": 1179648,
+      "total_stored_backbone_params": 1703936
+    },
+    "Chladni-Spectral": {
+      "trainable_params_total": 524288,
+      "active_params_per_task": 104857,
+      "non_analytic_basis_buffers": 0,
+      "total_stored_backbone_params": 524288
+    },
+    "Dense-Joint": {
+      "trainable_params_total": 524288,
+      "active_params_per_task": 524288,
+      "non_analytic_basis_buffers": 0,
+      "total_stored_backbone_params": 524288
+    }
+  },
+  "suite2_param_audit": {
+    "Dense-Seq": {
+      "trainable_params_total": 524288,
+      "active_params_per_task": 524288,
+      "non_analytic_basis_buffers": 0,
+      "total_stored_backbone_params": 524288
+    },
+    "Dense-EWC": {
+      "trainable_params_total": 524288,
+      "active_params_per_task": 524288,
+      "non_analytic_basis_buffers": 0,
+      "total_stored_backbone_params": 524288
+    },
+    "PSP-Random": {
+      "trainable_params_total": 524288,
+      "active_params_per_task": 524288,
+      "non_analytic_basis_buffers": 14336,
+      "total_stored_backbone_params": 538624
+    },
+    "Chladni-Spatial": {
+      "trainable_params_total": 524288,
+      "active_params_per_task": 524288,
+      "non_analytic_basis_buffers": 0,
+      "total_stored_backbone_params": 524288
+    },
+    "Spatial-RandMask": {
+      "trainable_params_total": 524288,
+      "active_params_per_task": 131072,
+      "non_analytic_basis_buffers": 0,
+      "total_stored_backbone_params": 524288
+    },
+    "LowRank-IsoParam": {
+      "trainable_params_total": 520192,
+      "active_params_per_task": 130048,
+      "non_analytic_basis_buffers": 0,
+      "total_stored_backbone_params": 520192
+    },
+    "Independent-Narrow": {
+      "trainable_params_total": 524288,
+      "active_params_per_task": 131072,
+      "non_analytic_basis_buffers": 0,
+      "total_stored_backbone_params": 524288
+    },
+    "RandOrth-Spectral": {
+      "trainable_params_total": 524288,
+      "active_params_per_task": 131072,
+      "non_analytic_basis_buffers": 1179648,
+      "total_stored_backbone_params": 1703936
+    },
+    "Chladni-Spectral": {
+      "trainable_params_total": 524288,
+      "active_params_per_task": 131072,
+      "non_analytic_basis_buffers": 0,
+      "total_stored_backbone_params": 524288
+    },
+    "Dense-Joint": {
+      "trainable_params_total": 524288,
+      "active_params_per_task": 524288,
+      "non_analytic_basis_buffers": 0,
+      "total_stored_backbone_params": 524288
+    }
+  },
+  "suite1": {
+    "config": {
+      "d_model": 128,
+      "n_layers": 4,
+      "n_tasks": 5,
+      "n_train": 4000,
+      "n_val": 1000,
+      "steps_per_task": 600
+    },
+    "learnability_gate": [
+      100.0,
+      100.0,
+      99.0,
+      96.4,
+      100.0
+    ],
+    "ewc_sweep": {
+      "10.0": 29.58,
+      "100.0": 30.06,
+      "1000.0": 16.52,
+      "10000.0": 33.94,
+      "100000.0": 20.64
+    },
+    "methods": {
+      "Dense-Seq": {
+        "ACC_mean": 30.6,
+        "ACC_std": 0.6,
+        "Plasticity_mean": 99.3,
+        "BWT_mean": -85.9,
+        "FM_mean": 85.9,
+        "train_ms_per_step_mean": 10.09
+      },
+      "Dense-EWC": {
+        "ACC_mean": 24.4,
+        "ACC_std": 7.7,
+        "Plasticity_mean": 62.9,
+        "BWT_mean": -48.1,
+        "FM_mean": 48.1,
+        "train_ms_per_step_mean": 18.53
+      },
+      "PSP-Random": {
+        "ACC_mean": 93.7,
+        "ACC_std": 2.6,
+        "Plasticity_mean": 99.3,
+        "BWT_mean": -7.1,
+        "FM_mean": 7.1,
+        "train_ms_per_step_mean": 11.17
+      },
+      "Chladni-Spatial": {
+        "ACC_mean": 68.2,
+        "ACC_std": 3.9,
+        "Plasticity_mean": 99.3,
+        "BWT_mean": -38.8,
+        "FM_mean": 38.8,
+        "train_ms_per_step_mean": 19.51
+      },
+      "Spatial-RandMask": {
+        "ACC_mean": 99.5,
+        "ACC_std": 0.1,
+        "Plasticity_mean": 99.5,
+        "BWT_mean": 0.0,
+        "FM_mean": 0.0,
+        "train_ms_per_step_mean": 14.15
+      },
+      "LowRank-IsoParam": {
+        "ACC_mean": 99.5,
+        "ACC_std": 0.1,
+        "Plasticity_mean": 99.5,
+        "BWT_mean": 0.0,
+        "FM_mean": 0.0,
+        "train_ms_per_step_mean": 13.58
+      },
+      "Independent-Narrow": {
+        "ACC_mean": 99.5,
+        "ACC_std": 0.0,
+        "Plasticity_mean": 99.5,
+        "BWT_mean": 0.0,
+        "FM_mean": 0.0,
+        "train_ms_per_step_mean": 10.23
+      },
+      "RandOrth-Spectral": {
+        "ACC_mean": 99.5,
+        "ACC_std": 0.0,
+        "Plasticity_mean": 99.5,
+        "BWT_mean": 0.0,
+        "FM_mean": 0.0,
+        "train_ms_per_step_mean": 18.05
+      },
+      "Chladni-Spectral": {
+        "ACC_mean": 99.6,
+        "ACC_std": 0.1,
+        "Plasticity_mean": 99.6,
+        "BWT_mean": 0.0,
+        "FM_mean": 0.0,
+        "train_ms_per_step_mean": 18.28
+      },
+      "Dense-Joint": {
+        "ACC_mean": 99.4,
+        "ACC_std": 0.2,
+        "Plasticity_mean": 99.4,
+        "BWT_mean": 0.0,
+        "FM_mean": 0.0,
+        "train_ms_per_step_mean": 10.14
+      }
+    }
+  },
+  "suite1_chord_interpolation": {
+    "alphas": [
+      0.0,
+      0.1,
+      0.2,
+      0.3,
+      0.4,
+      0.5,
+      0.6,
+      0.7,
+      0.8,
+      0.9,
+      1.0
+    ],
+    "Spatial-RandMask": {
+      "T0": [
+        99.9,
+        99.9,
+        98.3,
+        72.5,
+        36.7,
+        20.9,
+        11.1,
+        4.7,
+        0.7,
+        0.0,
+        0.0
+      ],
+      "T1": [
+        0.0,
+        0.0,
+        0.2,
+        2.4,
+        9.6,
+        19.6,
+        34.6,
+        59.3,
+        93.2,
+        99.6,
+        99.7
+      ]
+    },
+    "RandOrth-Spectral": {
+      "T0": [
+        99.9,
+        99.9,
+        97.0,
+        66.6,
+        38.2,
+        21.4,
+        8.4,
+        2.5,
+        0.8,
+        0.2,
+        0.1
+      ],
+      "T1": [
+        0.0,
+        0.0,
+        0.5,
+        5.0,
+        12.1,
+        29.1,
+        45.6,
+        72.8,
+        93.0,
+        98.9,
+        99.8
+      ]
+    },
+    "Chladni-Spectral": {
+      "T0": [
+        99.9,
+        99.7,
+        92.9,
+        54.2,
+        34.4,
+        22.2,
+        9.3,
+        4.1,
+        0.8,
+        0.2,
+        0.0
+      ],
+      "T1": [
+        0.0,
+        0.0,
+        1.0,
+        6.3,
+        10.9,
+        21.5,
+        44.1,
+        71.1,
+        95.3,
+        99.5,
+        99.7
+      ]
+    }
+  },
+  "suite1b_extreme_stress": {
+    "config": {
+      "d_model": 64,
+      "n_layers": 3,
+      "n_tasks": 8,
+      "capacity_per_task_pct": 12.5,
+      "steps_per_task": 600
+    },
+    "methods": {
+      "Dense-Seq": {
+        "trainable_params": 98304,
+        "ACC_mean": 13.1,
+        "ACC_std": 0.4,
+        "Plasticity_mean": 83.4,
+        "BWT_mean": -80.3
+      },
+      "PSP-Random": {
+        "trainable_params": 98304,
+        "ACC_mean": 38.5,
+        "ACC_std": 1.9,
+        "Plasticity_mean": 88.7,
+        "BWT_mean": -57.4
+      },
+      "Chladni-Spatial": {
+        "trainable_params": 98304,
+        "ACC_mean": 23.4,
+        "ACC_std": 0.4,
+        "Plasticity_mean": 88.6,
+        "BWT_mean": -74.5
+      },
+      "Spatial-RandMask": {
+        "trainable_params": 98304,
+        "ACC_mean": 86.0,
+        "ACC_std": 1.7,
+        "Plasticity_mean": 86.0,
+        "BWT_mean": 0.0
+      },
+      "LowRank-IsoParam": {
+        "trainable_params": 95232,
+        "ACC_mean": 81.8,
+        "ACC_std": 3.4,
+        "Plasticity_mean": 81.8,
+        "BWT_mean": 0.0
+      },
+      "Independent-Narrow": {
+        "trainable_params": 102400,
+        "ACC_mean": 84.9,
+        "ACC_std": 1.3,
+        "Plasticity_mean": 84.9,
+        "BWT_mean": 0.0
+      },
+      "RandOrth-Spectral": {
+        "trainable_params": 98304,
+        "ACC_mean": 86.7,
+        "ACC_std": 1.6,
+        "Plasticity_mean": 86.7,
+        "BWT_mean": 0.0
+      },
+      "Chladni-Spectral": {
+        "trainable_params": 98304,
+        "ACC_mean": 87.9,
+        "ACC_std": 0.3,
+        "Plasticity_mean": 87.9,
+        "BWT_mean": 0.0
+      },
+      "Dense-Joint": {
+        "trainable_params": 98304,
+        "ACC_mean": 83.5,
+        "ACC_std": 4.2,
+        "Plasticity_mean": 83.5,
+        "BWT_mean": 0.0
+      }
+    }
+  },
+  "suite2": {
+    "config": {
+      "d_model": 128,
+      "n_layers": 4,
+      "n_tasks": 4,
+      "n_train": 4000,
+      "n_val": 1000,
+      "steps_per_task": 250,
+      "frozen_emb": "prajjwal1/bert-tiny"
+    },
+    "linear_probe_sanity": {
+      "per_task": [
+        93.7,
+        83.3,
+        70.2,
+        99.0
+      ],
+      "mean": 86.55
+    },
+    "ewc_sweep": {
+      "10.0": 70.38,
+      "100.0": 67.47,
+      "1000.0": 60.4,
+      "10000.0": 66.7,
+      "100000.0": 64.18
+    },
+    "lrs_from_sst2_grid": {
+      "Dense-Seq": 0.003,
+      "Dense-EWC": 0.003,
+      "PSP-Random": 0.0015,
+      "Chladni-Spatial": 0.003,
+      "Spatial-RandMask": 0.003,
+      "LowRank-IsoParam": 0.0005,
+      "Independent-Narrow": 0.0015,
+      "RandOrth-Spectral": 0.0005,
+      "Chladni-Spectral": 0.0005,
+      "Dense-Joint": 0.003
+    },
+    "methods": {
+      "Dense-Seq": {
+        "ACC_mean": 70.3,
+        "ACC_std": 1.1,
+        "Plasticity_mean": 74.0,
+        "BWT_mean": -4.9,
+        "FM_mean": 4.9,
+        "train_ms_per_step_mean": 10.53,
+        "infer_ms_uncached_mean": 5.8,
+        "lr_used": 0.003
+      },
+      "Dense-EWC": {
+        "ACC_mean": 62.3,
+        "ACC_std": 6.8,
+        "Plasticity_mean": 71.2,
+        "BWT_mean": -11.9,
+        "FM_mean": 12.0,
+        "train_ms_per_step_mean": 17.21,
+        "infer_ms_uncached_mean": 5.72,
+        "lr_used": 0.003,
+        "ewc_lambda": 10.0
+      },
+      "PSP-Random": {
+        "ACC_mean": 68.3,
+        "ACC_std": 2.1,
+        "Plasticity_mean": 71.4,
+        "BWT_mean": -4.1,
+        "FM_mean": 5.3,
+        "train_ms_per_step_mean": 11.87,
+        "infer_ms_uncached_mean": 6.79,
+        "lr_used": 0.0015
+      },
+      "Chladni-Spatial": {
+        "ACC_mean": 71.7,
+        "ACC_std": 4.6,
+        "Plasticity_mean": 77.8,
+        "BWT_mean": -8.2,
+        "FM_mean": 8.2,
+        "train_ms_per_step_mean": 20.91,
+        "infer_ms_uncached_mean": 15.19,
+        "lr_used": 0.003
+      },
+      "Spatial-RandMask": {
+        "ACC_mean": 73.3,
+        "ACC_std": 1.3,
+        "Plasticity_mean": 73.3,
+        "BWT_mean": 0.0,
+        "FM_mean": 0.0,
+        "train_ms_per_step_mean": 14.58,
+        "infer_ms_uncached_mean": 5.76,
+        "lr_used": 0.003
+      },
+      "LowRank-IsoParam": {
+        "ACC_mean": 67.6,
+        "ACC_std": 4.2,
+        "Plasticity_mean": 67.6,
+        "BWT_mean": 0.0,
+        "FM_mean": 0.0,
+        "train_ms_per_step_mean": 14.46,
+        "infer_ms_uncached_mean": 4.68,
+        "lr_used": 0.0005
+      },
+      "Independent-Narrow": {
+        "ACC_mean": 66.4,
+        "ACC_std": 0.8,
+        "Plasticity_mean": 66.4,
+        "BWT_mean": 0.0,
+        "FM_mean": 0.0,
+        "train_ms_per_step_mean": 10.94,
+        "infer_ms_uncached_mean": 2.71,
+        "lr_used": 0.0015
+      },
+      "RandOrth-Spectral": {
+        "ACC_mean": 60.8,
+        "ACC_std": 3.0,
+        "Plasticity_mean": 60.8,
+        "BWT_mean": 0.0,
+        "FM_mean": 0.0,
+        "train_ms_per_step_mean": 18.77,
+        "infer_ms_uncached_mean": 12.29,
+        "infer_ms_cached_mean": 5.7,
+        "lr_used": 0.0005
+      },
+      "Chladni-Spectral": {
+        "ACC_mean": 69.8,
+        "ACC_std": 3.1,
+        "Plasticity_mean": 69.8,
+        "BWT_mean": 0.0,
+        "FM_mean": 0.0,
+        "train_ms_per_step_mean": 19.0,
+        "infer_ms_uncached_mean": 12.34,
+        "infer_ms_cached_mean": 5.74,
+        "lr_used": 0.0005
+      },
+      "Dense-Joint": {
+        "ACC_mean": 67.23,
+        "ACC_std": 3.55,
+        "Plasticity_mean": 67.23,
+        "Plasticity_std": 3.55,
+        "BWT_mean": 0.0,
+        "BWT_std": 0.0,
+        "FM_mean": 0.0,
+        "FM_std": 0.0,
+        "train_ms_per_step_mean": 11.68,
+        "train_ms_per_step_std": 0.02,
+        "peak_vram_mb_mean": 148.6,
+        "peak_vram_mb_std": 0.0,
+        "per_seed": [
+          {
+            "ACC": 69.47,
+            "Plasticity": 69.47,
+            "BWT": 0.0,
+            "FM": 0.0,
+            "final_per_task": [
+              78.3,
+              53.1,
+              51.8,
+              94.7
+            ],
+            "peak_per_task": [
+              78.3,
+              53.1,
+              51.8,
+              94.7
+            ],
+            "train_ms_per_step": 11.707,
+            "peak_vram_mb": 148.6
+          },
+          {
+            "ACC": 70.0,
+            "Plasticity": 70.0,
+            "BWT": 0.0,
+            "FM": 0.0,
+            "final_per_task": [
+              74.6,
+              64.2,
+              54.3,
+              86.9
+            ],
+            "peak_per_task": [
+              74.6,
+              64.2,
+              54.3,
+              86.9
+            ],
+            "train_ms_per_step": 11.665,
+            "peak_vram_mb": 148.6
+          },
+          {
+            "ACC": 62.22,
+            "Plasticity": 62.22,
+            "BWT": 0.0,
+            "FM": 0.0,
+            "final_per_task": [
+              57.8,
+              50.7,
+              53.3,
+              87.1
+            ],
+            "peak_per_task": [
+              57.8,
+              50.7,
+              53.3,
+              87.1
+            ],
+            "train_ms_per_step": 11.67,
+            "peak_vram_mb": 148.6
+          }
+        ],
+        "lr_used": 0.003
+      }
+    },
+    "equal_lr_3e3_diagnostic": {
+      "RandOrth-Spectral": {
+        "ACC_mean": 57.99,
+        "ACC_std": 1.09,
+        "Plasticity_mean": 57.99,
+        "Plasticity_std": 1.09,
+        "BWT_mean": 0.0,
+        "BWT_std": 0.0,
+        "FM_mean": 0.0,
+        "FM_std": 0.0,
+        "train_ms_per_step_mean": 19.42,
+        "train_ms_per_step_std": 0.37,
+        "peak_vram_mb_mean": 194.9,
+        "peak_vram_mb_std": 0.0,
+        "infer_ms_uncached_mean": 12.19,
+        "infer_ms_uncached_std": 0.11,
+        "infer_ms_cached_mean": 5.67,
+        "per_seed": [
+          {
+            "ACC": 56.45,
+            "Plasticity": 56.45,
+            "BWT": 0.0,
+            "FM": 0.0,
+            "final_per_task": [
+              57.8,
+              50.0,
+              55.0,
+              63.0
+            ],
+            "peak_per_task": [
+              57.8,
+              50.0,
+              55.0,
+              63.0
+            ],
+            "train_ms_per_step": 19.497,
+            "peak_vram_mb": 194.9,
+            "infer_ms_uncached": 12.347,
+            "infer_ms_cached": 5.749
+          },
+          {
+            "ACC": 58.73,
+            "Plasticity": 58.73,
+            "BWT": 0.0,
+            "FM": 0.0,
+            "final_per_task": [
+              50.0,
+              55.7,
+              55.3,
+              73.9
+            ],
+            "peak_per_task": [
+              50.0,
+              55.7,
+              55.3,
+              73.9
+            ],
+            "train_ms_per_step": 18.926,
+            "peak_vram_mb": 194.9,
+            "infer_ms_uncached": 12.131,
+            "infer_ms_cached": 5.636
+          },
+          {
+            "ACC": 58.8,
+            "Plasticity": 58.8,
+            "BWT": 0.0,
+            "FM": 0.0,
+            "final_per_task": [
+              56.6,
+              53.2,
+              50.0,
+              75.4
+            ],
+            "peak_per_task": [
+              56.6,
+              53.2,
+              50.0,
+              75.4
+            ],
+            "train_ms_per_step": 19.83,
+            "peak_vram_mb": 194.9,
+            "infer_ms_uncached": 12.083,
+            "infer_ms_cached": 5.631
+          }
+        ]
+      },
+      "Chladni-Spectral": {
+        "ACC_mean": 72.05,
+        "ACC_std": 0.65,
+        "Plasticity_mean": 72.05,
+        "Plasticity_std": 0.65,
+        "BWT_mean": 0.0,
+        "BWT_std": 0.0,
+        "FM_mean": 0.0,
+        "FM_std": 0.0,
+        "train_ms_per_step_mean": 19.15,
+        "train_ms_per_step_std": 0.6,
+        "peak_vram_mb_mean": 194.9,
+        "peak_vram_mb_std": 0.0,
+        "infer_ms_uncached_mean": 12.39,
+        "infer_ms_uncached_std": 0.02,
+        "infer_ms_cached_mean": 5.73,
+        "per_seed": [
+          {
+            "ACC": 72.97,
+            "Plasticity": 72.97,
+            "BWT": 0.0,
+            "FM": 0.0,
+            "final_per_task": [
+              90.2,
+              50.8,
+              52.7,
+              98.2
+            ],
+            "peak_per_task": [
+              90.2,
+              50.8,
+              52.7,
+              98.2
+            ],
+            "train_ms_per_step": 19.926,
+            "peak_vram_mb": 194.9,
+            "infer_ms_uncached": 12.371,
+            "infer_ms_cached": 5.734
+          },
+          {
+            "ACC": 71.53,
+            "Plasticity": 71.53,
+            "BWT": 0.0,
+            "FM": 0.0,
+            "final_per_task": [
+              77.2,
+              55.7,
+              55.3,
+              97.9
+            ],
+            "peak_per_task": [
+              77.2,
+              55.7,
+              55.3,
+              97.9
+            ],
+            "train_ms_per_step": 19.066,
+            "peak_vram_mb": 194.9,
+            "infer_ms_uncached": 12.42,
+            "infer_ms_cached": 5.703
+          },
+          {
+            "ACC": 71.65,
+            "Plasticity": 71.65,
+            "BWT": 0.0,
+            "FM": 0.0,
+            "final_per_task": [
+              86.1,
+              53.5,
+              52.5,
+              94.5
+            ],
+            "peak_per_task": [
+              86.1,
+              53.5,
+              52.5,
+              94.5
+            ],
+            "train_ms_per_step": 18.467,
+            "peak_vram_mb": 194.9,
+            "infer_ms_uncached": 12.377,
+            "infer_ms_cached": 5.751
+          }
+        ]
+      }
+    }
+  }
+}

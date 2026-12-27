@@ -1,0 +1,393 @@
+\documentclass[10pt,twocolumn]{article}
+
+\usepackage[margin=0.72in,columnsep=0.26in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{caption}
+
+\definecolor{linkblue}{HTML}{0055A4}
+\hypersetup{
+  colorlinks=true,
+  linkcolor=linkblue,
+  citecolor=linkblue,
+  urlcolor=linkblue,
+  pdftitle={Matrix-Free Sparse Spectral Multiplexing and Subspace Routing for Task-Agnostic Continual LLM Adaptation},
+  pdfauthor={SFM-PEFT Research Team}
+}
+
+\captionsetup{font=small,labelfont=bf}
+\setlength{\parskip}{3pt}
+
+\newtheorem{proposition}{Proposition}
+
+\title{\Large\bfseries Matrix-Free Sparse Spectral Multiplexing and Split-Conformal Subspace Routing\\for Task-Agnostic Continual LLM Adaptation:\\An Empirical Systems and Ablation Study}
+
+\author{
+  SFM-PEFT Research Prototype\\
+  \small Independent Empirical Study \& Reproducible Code Artifact\\
+  \small \texttt{https://github.com/mumong/colab-ai-studio}
+}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Continual adaptation of frozen large language models (LLMs) faces a persistent tension between parameter interference across sequential tasks, routing state growth, and multi-tenant serving overhead. We study \textbf{SFM-PEFT}, a rehearsal-free architecture that combines (1)~an algebraically exact \emph{matrix-free} sparse 2D-DCT operator (\texttt{SparseSpectralCSRFunction}) that evaluates $\Delta y = \alpha\, U^\top S_t U x$ in $\mathcal{O}(BL\,d\log d + BL\,k)$ time without materializing dense $d\times d$ adapter matrices, (2)~strictly disjoint per-task frequency bands coupled to pre-adaptation frozen-layer subspace routing (\texttt{Raw-Subspace}, $\mathcal{O}(T r_s d)$ state), and (3)~a two-stage split-conformal out-of-distribution (OOD) fallback gate. We evaluate SFM-PEFT across three audited benchmarks on NVIDIA Tesla T4 GPUs: systems scaling from $d{=}896$ (0.5B) to $d{=}12{,}288$ (600B), 3-order open-ended continual generation on \texttt{Qwen2.5-1.5B} ($245{,}760$ exact adapter parameters, $0.0159\%$ of backbone), and 3-split/3-order 17-class continual learning on \texttt{Qwen2.5-0.5B} ($143{,}360$ adapter parameters). SFM-PEFT matches dense $U^\top S U$ to $<2.4\times 10^{-6}$ forward/input-gradient absolute error ($<7\times 10^{-7}$ relative coefficient-gradient error), eliminates $\mathcal{O}(d^2)$ weight materialization at $d\ge 8192$ ($35.4$ vs.\ $1{,}729\,$MB decode VRAM at $d{=}12{,}288$), achieves exact $\mathrm{BWT}{=}0.0$, and significantly outperforms \texttt{O-LoRA} on both 1.5B open-ended generation ($54.55$ vs.\ $48.32$, $p{=}0.0158$) and 0.5B 17-class CIL ($82.05\%$ vs.\ $15.52\%$, $p{=}0.0033$), as well as \texttt{RanPAC-Frozen} ($+7.66\%$, $p{=}0.00031$, $95.4\times$ smaller persistent state). Crucially, our controlled ablations also expose candid negative and boundary findings: at matched rank-1 parameter budgets ($k{=}2d$), disjoint isolation plus frozen subspace routing drives the primary continual-learning gain, leaving 2D-DCT statistically tied with \texttt{LoRA-Bank} ($r{=}1$) and \texttt{Spatial-RandMask} while slower than batched-einsum \texttt{LoRA-Bank}; heteroscedastic \texttt{PPCA-Mahalanobis} catastrophically collapses on heterogeneous generative tasks ($60.4\%$ routing) due to Gaussian log-determinant dominance; and split-conformal gating suppresses matched-wrapper MMLU false activation ($32.6\%\to 7.2\%$) but leaves $23.5$--$43.0\%$ WikiText-2 overlap with SQuAD. We release all scripts, unit tests, raw JSON logs, and independent cold-audit findings.
+\end{abstract}
+
+% ==============================================================================
+\section{Introduction}
+% ==============================================================================
+Deploying pretrained LLMs in non-stationary environments requires absorbing new skills continually without replaying historical private data, suffering catastrophic forgetting, or corrupting general capabilities. Existing parameter-efficient continual learning (PEFT-CL) approaches bifurcate into two paradigms with complementary limitations. \emph{Shared-space sequential PEFT} methods such as \texttt{Seq-LoRA}~\cite{hu2022lora}, \texttt{O-LoRA}~\cite{wang2023olora}, and sequential \texttt{FourierFT}~\cite{gao2024fourierft} maintain a compact unified adapter, but soft orthogonality penalties still suffer severe negative backward transfer under diverse generative or class-incremental streams. Conversely, \emph{frozen-feature analytic classifiers} such as \texttt{RanPAC}~\cite{mcdonnell2023ranpac} avoid gradient interference but require $\mathcal{O}(M^2)$ random-projection Gram matrices ($M{\ge}4096$, $>20\,$M parameters) and cannot support open-ended autoregressive generation.
+
+A natural middle ground is \emph{disjoint adapter multiplexing with rehearsal-free routing}: allocate isolated, zero-interference parameter subspaces to each task $t\in\{1,\dots,T\}$ inside upper transformer layers, and infer the active task at test time from an immutable lower-layer representation. Spectral PEFT (\texttt{FourierFT}~\cite{gao2024fourierft}) is conceptually attractive for such multiplexing because disjoint sparse coordinates in the 2D Discrete Cosine Transform (2D-DCT) domain are mutually orthogonal under the Frobenius inner product while spanning full-rank spatial updates. However, naive materialization of $\Delta W_t = \alpha\,U^\top S_t U \in \mathbb{R}^{d\times d}$ incurs $\mathcal{O}(d^2)$ memory per layer ($576\,$MB per FP32 matrix at $d{=}12{,}288$) and destroys throughput during heterogeneous multi-tenant serving where tokens in a single batch route to different tasks.
+
+In this paper, we formulate, implement, and rigorously audit \textbf{SFM-PEFT} (Matrix-Free Sparse 2D-DCT Frequency Multiplexing with Split-Conformal Subspace Routing), alongside tight two-factor ablations isolating the contribution of (i)~matrix-free 2D-DCT vs.\ low-rank \texttt{LoRA-Bank} and coordinate-space \texttt{Spatial-RandMask}, and (ii)~three rehearsal-free routers (\texttt{Raw-Subspace}, \texttt{PPCA-Mahalanobis}, and \texttt{Pooled-Mahalanobis}). Rather than presenting an idealized narrative, we subject our code and machine-generated outputs to an independent blank-context forensic audit and report both verified wins and candid limitations.
+
+\paragraph{Summary of Verified Findings.}
+\begin{enumerate}
+  \item \textbf{Exact Matrix-Free 2D-DCT Operator (Section~\ref{sec:method}, \ref{sec:bench1}):} Using FP32 Makhoul Fast-DCT~\cite{makhoul1980fast} and a custom cuSPARSE CSR autograd kernel (\texttt{SparseSpectralCSRFunction}) with token-chunked coefficient gradients ($C{=}128$), we match dense $\alpha U^\top S U$ to $<2.4\times 10^{-6}$ max absolute error on forward and input gradients and $<7\times 10^{-7}$ relative error on spectral-coefficient gradients ($d{=}896,1536$), with zero FP16 cuFFT failures on non-power-of-2 dimensions and $0.0$ inactive-task drift under \texttt{AdamW} weight decay. At $d\ge 8192$, matrix-free execution eliminates $\mathcal{O}(d^2)$ weight materialization ($35.4\,$MB vs.\ $1{,}729\,$MB decode VRAM at $d{=}12{,}288$). However, at $k{=}2d$ (rank-1 equivalent), fair batched-\texttt{einsum} \texttt{LoRA-Bank} ($r{=}1$) remains $3.3$--$38.8\times$ faster and $2.4$--$12\times$ lower-VRAM across all $d$.
+  \item \textbf{Open-Ended Continual Generation on \texttt{Qwen2.5-1.5B} (Section~\ref{sec:bench2}):} Across 3 task orders on 5 diverse generative tasks (\texttt{SciQ}, \texttt{SQuAD}, \texttt{DialogSum}, \texttt{SQL-Gen}, \texttt{OPUS-100 De$\to$En}) with exact $245{,}760$ adapter parameters ($0.0159\%$), \texttt{SFM-PEFT + Raw-Subspace} achieves $54.55\pm 0.16$ ($\mathrm{BWT}{=}0.0$, $99.90\%$ routing in $0.323\,$ms/32), significantly beating \texttt{O-LoRA} ($48.32\pm 1.24$, $p{=}0.0158$) and \texttt{PPCA-Mahalanobis} ($46.70\pm 0.27$, $p{=}0.00013$), and matching \texttt{Oracle-TaskID} ($54.57$, $p{=}0.074$). Crucially, \texttt{LoRA-Bank + Raw-Subspace} ($55.00\pm 0.38$, $p{=}0.266$) and \texttt{Spatial-RandMask + Raw-Subspace} ($54.01\pm 0.66$, $p{=}0.367$) statistically tie \texttt{SFM-PEFT}, establishing that disjoint isolation plus frozen-layer routing---not the 2D-DCT basis alone---drives the primary gain at $k{=}2d$.
+  \item \textbf{Multi-Order, Multi-Split 17-Class CIL on \texttt{Qwen2.5-0.5B} (Section~\ref{sec:bench3}):} Across 3 independent $(\text{split}, \text{order})$ configurations ($143{,}360$ adapter params), \texttt{SFM-PEFT + Raw-Subspace} reaches $82.05\pm 0.30\%$ and \texttt{SFM-PEFT + Pooled-Mahalanobis} reaches $83.09\pm 0.20\%$ ($99.15\%$ routing), significantly outperforming \texttt{RanPAC-Frozen} ($74.39\pm 0.18\%$, $p{=}0.00031$) with $95.4\times$ fewer persistent parameters ($215\,$K vs.\ $20.5\,$M) and crushing sequential PEFT baselines ($15.00$--$15.68\%$, $p{<}0.004$). Here 2D-DCT shows a directional but underpowered gain over rank-1 \texttt{LoRA-Bank} ($+2.11\%$, $p{=}0.089$) with $4.7\times$ tighter cross-split variance ($\pm 0.30\%$ vs.\ $\pm 1.41\%$).
+  \item \textbf{Split-Conformal OOD Fallback \& Negative Results (Section~\ref{sec:h3}):} Two-stage split-conformal gating monotonically suppresses 500-question MMLU false activation under both Standard ($29.0\%\to 3.8\%$) and Matched-Wrapper ($32.6\%\to 7.2\%$) prompts, ruling out a pure prompt-wrapper shortcut. Yet we candidly document three limitations: \texttt{PPCA-Mahalanobis} collapses on heterogeneous generative tasks due to $(d{-}r_s)\log\sigma_t^2$ dominance; WikiText-2 retains $23.5$--$43.0\%$ false activation due to Wikipedia overlap with SQuAD; and gated in-distribution accuracy remains to be directly measured alongside ungated $54.55$.
+\end{enumerate}
+
+% ==============================================================================
+\section{Related Work}
+% ==============================================================================
+\paragraph{Continual PEFT for LLMs.}
+Sequential adaptation via low-rank adapters (\texttt{LoRA}~\cite{hu2022lora}) suffers acute catastrophic forgetting when tasks share a single parameter matrix. \texttt{O-LoRA}~\cite{wang2023olora} mitigates interference by constraining successive LoRA subspaces to be approximately orthogonal, while \texttt{TRACE}~\cite{wang2023trace} benchmarks continual instruction tuning across heterogeneous generative domains. Isolation-based methods such as \texttt{PackNet}~\cite{mallya2018packnet} guarantee zero backward transfer via disjoint parameter masks, and multi-tenant serving engines such as \texttt{S-LoRA}~\cite{sheng2024slora} batch heterogeneous low-rank adapters concurrently. \texttt{FourierFT}~\cite{gao2024fourierft} introduces sparse 2D spectral updates for parameter efficiency, achieving competitive performance even below rank-1 budgets, but relies on materialized $d\times d$ inverse transforms during training and inference.
+
+\paragraph{Rehearsal-Free Subspace Routing \& Conformal Gating.}
+\texttt{RanPAC}~\cite{mcdonnell2023ranpac} projects frozen backbone features into a high-dimensional random ReLU space with an incrementally updated ridge Gram matrix. In representation geometry, \cite{mu2018all} showed that LLM embeddings concentrate along anisotropic low-dimensional subspaces. Probabilistic PCA (\texttt{PPCA}~\cite{tipping1999ppca}) offers low-rank Gaussian density estimation, whereas split conformal prediction~\cite{lei2018distribution,angelopoulos2023conformal} provides distribution-free finite-sample false-rejection control on held-out calibration sets without distributional assumptions.
+
+% ==============================================================================
+\section{Methodology: SFM-PEFT}
+\label{sec:method}
+% ==============================================================================
+Let a frozen transformer backbone contain $L_{\text{tot}}$ layers of hidden width $d$. We freeze the lower $L_0$ layers strictly ($L_0{=}20$ of $28$ for \texttt{Qwen2.5-1.5B}; $L_0{=}16$ of $24$ for \texttt{Qwen2.5-0.5B}) and attach continual adapters exclusively to attention projections (\texttt{q\_proj}, \texttt{o\_proj}) in the upper layers $l\in\{L_0,\dots,L_{\text{tot}}{-}1\}$. Freezing layers $0\dots L_0{-}1$ guarantees mathematically stationary pre-adaptation hidden representations $h^{(L_0)}(x)\in\mathbb{R}^d$ across the entire continual lifetime, eliminating feature drift for routing without storing a single historical example.
+
+\subsection{Matrix-Free Sparse 2D-DCT Operator}
+For each adapted square projection $W_0\in\mathbb{R}^{d\times d}$ and task $t\in\{0,\dots,T{-}1\}$, we pre-assign $k$ disjoint 2D spectral coordinates $\Omega_t = \{(u_{t,j}, v_{t,j})\}_{j=1}^k \subset \{0,\dots,d{-}1\}^2$ via a deterministic permutation seeded per layer ($\Omega_t\cap\Omega_{t'}=\emptyset$ for $t\neq t'$). Let $S_t\in\mathbb{R}^{d\times d}$ be the sparse matrix with learnable scalar coefficients $c_t\in\mathbb{R}^k$ at indices $\Omega_t$, and let $U\in\mathbb{R}^{d\times d}$ denote the orthonormal 1D Type-II DCT matrix ($U^\top U = I_d$). The materialized spectral update $\Delta W_t = \alpha\,U^\top S_t U$ acts on an activation matrix $X\in\mathbb{R}^{N\times d}$ ($N{=}BL$) as
+\begin{equation}
+\begin{aligned}
+  \Delta Y &= X\,\Delta W_t^\top = \alpha\,\bigl((X U^\top)\,S_t^\top\bigr)\,U \\
+           &= \alpha\,\mathrm{iDCT}_{1\mathrm{D}}\!\Bigl(\mathcal{S}_t\bigl(\mathrm{DCT}_{1\mathrm{D}}(X)\bigr)\Bigr),
+\end{aligned}
+  \label{eq:mf_dct}
+\end{equation}
+where $\mathrm{DCT}_{1\mathrm{D}}$ applies the orthonormal Type-II DCT along the hidden dimension via Makhoul's FFT reordering~\cite{makhoul1980fast}, $\mathrm{iDCT}_{1\mathrm{D}}$ applies its exact transpose (orthonormal Type-III iDCT), and $\mathcal{S}_t(Z) = Z\,S_t^\top$ is a sparse matrix-vector/matrix-matrix product with $k$ non-zeros.
+
+\begin{proposition}[Complexity and Algebraic Exactness]
+Evaluating Eq.~\eqref{eq:mf_dct} requires $\mathcal{O}(Nd\log d + Nk)$ arithmetic operations and $\mathcal{O}(Nd + k)$ memory, completely avoiding $\mathcal{O}(d^2)$ storage of $\Delta W_t$ or $U$, while remaining algebraically identical to $X(\alpha\,U^\top S_t U)^\top$ in exact arithmetic. Moreover, because $\Omega_t\cap\Omega_{t'}=\emptyset$, $\langle \Delta W_t, \Delta W_{t'} \rangle_F = \alpha^2\langle S_t, S_{t'}\rangle_F = 0$.
+\end{proposition}
+
+\paragraph{Numerical \& Systems Engineering Details.}
+Three implementation details proved essential on Tesla T4 GPUs:
+\begin{enumerate}
+  \item \textbf{FP32 Spectral Precision:} Running cuFFT in FP16 crashes on non-power-of-2 LLM widths ($d{=}896, 1536, 12288$). We execute \texttt{dct1d\_ortho} (\texttt{torch.fft.rfft}) and \texttt{idct1d\_ortho} (\texttt{torch.fft.ifft}) strictly in FP32 and cast $\alpha\Delta Y$ back to \texttt{x.dtype}. (Replacing \texttt{ifft} with \texttt{irfft} is a straightforward optimization left for future work.)
+  \item \textbf{Custom CSR Autograd (\texttt{SparseSpectralCSRFunction}):} Standard PyTorch indexing $Z[:, v]\odot c$ materializes an $(N, k)$ intermediate tensor ($\approx 200\,$MB per layer at $d{=}12{,}288$). Instead, our custom autograd function evaluates forward $O = Z S_t^\top$ and input gradient $\nabla_Z = G S_t$ via cuSPARSE \texttt{torch.sparse.mm} on prebuilt CSR matrices, and accumulates $\nabla_c = \sum_{n=1}^N G_{n, u_j} Z_{n, v_j}$ in token chunks of $C{=}128$, bounding scratch VRAM strictly to $\mathcal{O}(Nd + Ck)$.
+  \item \textbf{Zero Weight-Decay Drift \& Mixed-Batch Serving:} Each task owns an isolated \texttt{nn.Parameter} $c_t\in\mathbb{R}^k$; when training task $t$, only $c_t$ is passed to \texttt{AdamW}, guaranteeing strictly $0.0$ weight-decay drift on all frozen $c_{t'}$ ($t'\neq t$). For heterogeneous mixed batches with per-sequence task IDs $\mathbf{t}\in\{-1,0,\dots,T{-}1\}^B$, we transform $Z=\mathrm{DCT}_{1\mathrm{D}}(X)$ \emph{once} across the batch, scatter-apply only the active sparse bands (bypassing $t_b{=}-1$ OOD fallbacks), and apply $\mathrm{iDCT}_{1\mathrm{D}}$ \emph{once}.
+\end{enumerate}
+
+\subsection{Rehearsal-Free Subspace Routing \& Two-Stage Split-Conformal OOD Gate}
+Given a prompt $x$, we extract its pre-adaptation frozen representation $h(x)\in\mathbb{R}^d$ by mean-pooling $h^{(L_0)}$ over prompt tokens (excluding system/label tokens in Bench 3). Upon completing task $t$, we partition task $t$'s training set into a fit split $\mathcal{D}_t^{\text{fit}}$ and an internal calibration split $\mathcal{D}_t^{\text{cal}}$ ($n_c{=}200$ samples, never touching test data). We compare three rehearsal-free routers:
+\begin{itemize}
+  \item \textbf{\texttt{Raw-Subspace} (Ours, $\mathcal{O}(T r_s d)$ state):} Compute the top-$r_s$ ($r_s{=}16$) uncentered SVD basis $V_t\in\mathbb{R}^{d\times r_s}$ on $\ell_2$-normalized features $\hat{h}(x){=}h(x)/\|h(x)\|_2$ from $\mathcal{D}_t^{\text{fit}}$. The task affinity score is the squared projection energy $s_{\text{sub}}(x, t) = \|V_t^\top \hat{h}(x)\|_2^2 \in [0, 1]$, which is bounded, scale-invariant across tasks, and completely invariant to future tasks.
+  \item \textbf{\texttt{PPCA-Mahalanobis} ($\mathcal{O}(T r_s d)$ state):} Fit a drift-free per-task low-rank Probabilistic PCA Gaussian $\Sigma_t = U_t \Lambda_t U_t^\top + \sigma_t^2 I_d$ ($r_s{=}16$) on $\mathcal{D}_t^{\text{fit}}$ and score via negative Gaussian log-likelihood $-\frac{1}{2}\bigl((h{-}\mu_t)^\top \Sigma_t^{-1}(h{-}\mu_t) + \log|\Sigma_t|\bigr)$.
+  \item \textbf{\texttt{Pooled-Mahalanobis} ($\mathcal{O}(d^2 + Td)$ state):} Incrementally maintain a shared pooled within-class covariance $S_W$ with shrinkage $\lambda{=}10^{-2}\operatorname{tr}(S_W)/d$ and score via $-(h{-}\mu_t)^\top S_W^{-1}(h{-}\mu_t)$. Unlike \texttt{Raw-Subspace}, $S_W$ scales quadratically in $d$ and drifts as new tasks arrive.
+\end{itemize}
+
+\paragraph{Two-Stage Split-Conformal OOD Fallback.}
+To protect the frozen base model on unseen out-of-distribution inputs, for each task $t$ and target nominal false-rejection level $q\in(0,1)$, we compute the finite-sample conformal quantile threshold $\tau_t(q)$ as the $\lfloor q(n_c+1)\rfloor / n_c$ empirical quantile of $\{s(x, t) : x\in\mathcal{D}_t^{\text{cal}}\}$. Letting $t^* = \arg\max_t s(x,t)$, we route at inference time via
+\begin{equation}
+  \hat{t}(x) = \begin{cases}
+    t^* & \text{if } s(x, t^*) \ge \tau_{t^*}(q), \\
+    \varnothing \;\text{(Base LLM)} & \text{otherwise.}
+  \end{cases}
+  \label{eq:conformal}
+\end{equation}
+For exchangeable in-distribution samples from task $t$ whose top proposal is $t$, standard split-conformal theory~\cite{angelopoulos2023conformal} yields a marginal false-rejection rate of $\approx q$ (subject to finite-sample split variance at $n_c{=}200$).
+
+% ==============================================================================
+\section{Experimental Setup}
+\label{sec:setup}
+% ==============================================================================
+All experiments ran on NVIDIA Tesla T4 GPUs (16\,GB VRAM, FP16 with \texttt{GradScaler} where applicable) with full pre-flight unit tests logged directly into machine-generated JSON artifacts.
+
+\paragraph{Benchmark 1: Systems Scaling ($d{=}896\to 12{,}288$).}
+We first verify FP32 numerical equivalence of \texttt{MatrixFreeSFMLayer} against dense $\alpha U^\top S U$ at $d{=}896$ ($k{=}1792$) and $d{=}1536$ ($k{=}3072$). We then benchmark single-layer GPU wall-clock latency and peak extra VRAM across $d\in\{896, 2048, 4096, 8192, 12288\}$ ($k{=}2d$, exact parameter match to Rank-1 LoRA) under three regimes: (1A)~Homogeneous training Fwd+Bwd ($B{=}16, L{=}128$), (1B)~Heterogeneous mixed-batch decode ($B{=}32, L{=}1$, 8 tasks), and (1C)~Heterogeneous mixed-batch prefill ($B{=}16, L{=}128$, 8 tasks). Baselines are \texttt{Dense Mat-FourierFT} ($U^\top S U$, $\mathcal{O}(d^3)$ dense GEMM materialization), \texttt{Spatial-RandMask (CSR)} (no DCT), and a fair batched-\texttt{einsum} \texttt{LoRA-Bank} ($r{=}1$).
+
+\paragraph{Benchmark 2: Open-Ended Continual Generation (\texttt{Qwen2.5-1.5B}, 3 Orders).}
+We adapt the top 8 layers (20--27, \texttt{q\_proj, o\_proj}, $16\times 1536^2$, $k{=}3072 \Rightarrow 245{,}760$ exact adapter parameters $= 0.0159\%$ of 1.54B) across 5 open-ended generative tasks ($1{,}000$ train / $200$ internal \texttt{train-calib} / $200$ test): \texttt{T0: SciQ} (question-only, Token F1), \texttt{T1: SQuAD} (Token F1), \texttt{T2: DialogSum} (ROUGE-L), \texttt{T3: SQL-Gen} (\texttt{b-mc2/sql-create-context}, Token F1 + Normalized EM), and \texttt{T4: OPUS-100 De$\to$En} (\texttt{sacrebleu} chrF++ primary + BLEU). Labels are span-masked explicitly with unit-tested exact 1 unmasked EOS per sequence; evaluation uses left-padded batched greedy decoding (\texttt{max\_new\_tokens=64}) with uniform single-line truncation. We test 3 task orders ($[0,1,2,3,4]$, $[4,2,0,3,1]$, $[2,4,1,0,3]$), tuning each method family strictly on \texttt{T0}'s 200-sample internal calibration slice. For \textbf{H3 OOD preservation}, we evaluate 200 \texttt{WikiText-2} chunks (PPL) and 500 stratified \texttt{MMLU} questions (5 Science + 5 Non-Science subjects, 4-choice log-likelihood) under \emph{both} Standard prompts (\texttt{MMLU-Std}) and Matched-Wrapper prompts (\texttt{Input:...\textbackslash nOutput:}, \texttt{MMLU-Wrap}) across $q\in\{0.01,0.02,0.05,0.10,0.20\}$.
+
+\paragraph{Benchmark 3: Multi-Order, Multi-Split 17-Class CIL (\texttt{Qwen2.5-0.5B}).}
+We adapt the top 8 layers (16--23, \texttt{q\_proj, o\_proj}, $k{=}1792 \Rightarrow 143{,}360$ exact adapter parameters) across 5 cleaned single-token verbalizer classification tasks totaling 17 disjoint global classes (\texttt{AG News} [4], \texttt{DBPedia-14} [4], detokenized \texttt{SST-2} [2], \texttt{Emotion} [4], natural-join \texttt{MNLI} [3]) using a verified frozen Layer-15 cache (\texttt{h16\_same\_batch\_max\_diff = 0.0}). We run 3 completely independent $(\text{split\_seed}, \text{order})$ configurations: $(42, [0,1,2,3,4])$, $(123, [4,2,0,3,1])$, and $(2026, [3,1,4,0,2])$, each sampling fresh $2{,}000$ train / $500$ test splits ($1{,}998/498$ for 3-class MNLI), tuning a 4-point LR grid per family on Config~0 \texttt{T0}'s 200-sample calibration slice.
+
+% ==============================================================================
+\section{Experimental Results}
+% ==============================================================================
+
+\subsection{Benchmark 1: Numerical Exactness \& Systems Scaling}
+\label{sec:bench1}
+\paragraph{Pre-Flight Equivalence Unit Tests.}
+At $d{=}896$ ($k{=}1792$) and $d{=}1536$ ($k{=}3072$), FP32 \texttt{MatrixFreeSFMLayer} matches dense $\alpha U^\top S U$ with max absolute errors of $1.55\times 10^{-6}$ / $2.38\times 10^{-6}$ (forward), $1.67\times 10^{-6}$ / $1.92\times 10^{-6}$ ($\nabla_X$), and $4.8\times 10^{-7}$ / $0.0$ (mixed-batch decode/prefill). On $\nabla_c$ (magnitude $\sim 10^2$--$5\times 10^2$), relative errors are $5.0\times 10^{-7}$ and $6.9\times 10^{-7}$ (max absolute errors $2.37\times 10^{-4}$ and $3.51\times 10^{-4}$ due to FP32 summation order). Weight-decay isolation tests confirm $0.0$ weight drift and $0.0$ hidden-state drift under \texttt{AdamW(wd=0.1)}.
+
+\begin{table*}[t]
+\centering
+\caption{\textbf{Benchmark 1: Single-Layer GPU Latency (ms) and Peak Extra VRAM (MB) on Tesla T4 ($k{=}2d$, FP16 inputs).} \emph{Note:} Dense Mat-FT computes $U^\top S U$ via $\mathcal{O}(d^3)$ dense GEMM (plus persistent $U$ VRAM: $3.1\,$MB at $d{=}896$ to $576\,$MB at $d{=}12{,}288$); FFT-based materialized 2D-DCT would scale as $\mathcal{O}(d^2\log d)$ compute while retaining $\mathcal{O}(d^2)$ VRAM. Fair Batched-\texttt{einsum} \texttt{LoRA-Bank} ($r{=}1$) is faster and lower-VRAM across all $d$ at $k{=}2d$.}
+\label{tab:bench1}
+\footnotesize
+\setlength{\tabcolsep}{4.0pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}l rrr rrr rrr@{}}
+\toprule
+& \multicolumn{3}{c}{\textbf{Train Fwd+Bwd ($B{=}16, L{=}128$)}} & \multicolumn{3}{c}{\textbf{Mixed Decode ($B{=}32, L{=}1$, 8 Tasks)}} & \multicolumn{3}{c}{\textbf{Mixed Prefill ($B{=}16, L{=}128$, 8 Tasks)}} \\
+\cmidrule(lr){2-4} \cmidrule(lr){5-7} \cmidrule(lr){8-10}
+\textbf{Method} & $d{=}896$ & $d{=}4096$ & $d{=}12288$ & $d{=}896$ & $d{=}4096$ & $d{=}12288$ & $d{=}896$ & $d{=}4096$ & $d{=}12288$ \\
+\midrule
+Dense Mat-FT ($U^\top S U$) & \textbf{3.41} / 10.1 & 126.3 / 176.0 & 3727.9 / 1679.9 & 12.19 / 10.1 & 465.8 / 192.3 & 13659.3 / 1728.8 & 11.33 / 13.6 & 474.9 / 210.7 & 14005.3 / 1782.0 \\
+\quad (+ persistent $U$ VRAM) & \emph{(+3.1 MB)} & \emph{(+64.0 MB)} & \emph{(+576.0 MB)} & \emph{(+3.1 MB)} & \emph{(+64.0 MB)} & \emph{(+576.0 MB)} & \emph{(+3.1 MB)} & \emph{(+64.0 MB)} & \emph{(+576.0 MB)} \\
+\textbf{Matrix-Free SFM-PEFT} & 10.79 / 59.5 & 37.5 / 272.0 & \textbf{126.8 / 911.9} & \textbf{0.88 / 2.5} & \textbf{0.85 / 11.9} & \textbf{0.99 / 35.4} & \textbf{5.06 / 57.8} & \textbf{9.69 / 264.0} & \textbf{40.8 / 888.0} \\
+Spatial-RandMask (CSR) & 2.83 / 28.0 & 12.3 / 128.0 & 49.0 / 384.0 & --- & --- & --- & --- & --- & --- \\
+LoRA / LoRA-Bank ($r{=}1$) & 1.52 / 24.5 & 1.58 / 67.8 & 4.46 / 167.3 & 0.25 / 0.22 & 0.26 / 1.00 & 0.28 / 3.00 & 0.26 / 7.1 & 0.36 / 32.3 & 1.05 / 96.8 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.96\textwidth]{figures/fig1_systems_scaling.pdf}
+  \caption{\textbf{Benchmark 1 Systems Scaling ($d{=}896\to 12{,}288$, Tesla T4, $k{=}2d$).} Matrix-free SFM-PEFT eliminates $\mathcal{O}(d^2)$ weight materialization, crossing dense $U^\top S U$ training latency at $d{\approx}2048$ and VRAM at $d{\ge}8192$, while achieving sub-millisecond mixed-batch decode ($0.99\,$ms, $35.4\,$MB at $d{=}12{,}288$). Fair batched-\texttt{einsum} \texttt{LoRA-Bank} ($r{=}1$) remains faster and smaller across all widths at $k{=}2d$.}
+  \label{fig:bench1}
+\end{figure*}
+
+Table~\ref{tab:bench1} and Figure~\ref{fig:bench1} reveal a nuanced systems picture:
+\begin{itemize}
+  \item \textbf{Large-$d$ Materialization Elimination:} Against naive dense $U^\top S U$ materialization, matrix-free SFM-PEFT crosses over in training latency at $d{\approx}2048$ ($18.10$ vs.\ $17.79\,$ms) and reaches $29.4\times$ faster training ($126.8$ vs.\ $3{,}727.9\,$ms), $343\times$ faster mixed-batch prefill ($40.8$ vs.\ $14{,}005\,$ms), and $13{,}839\times$ faster mixed-batch decode ($0.99\,$ms vs.\ $13.66\,$s, $35.4$ vs.\ $1{,}728.8{+}576\,$MB VRAM, $65\times$ total VRAM reduction) at $d{=}12{,}288$. We explicitly note that the materialized baseline uses $\mathcal{O}(d^3)$ dense GEMM; an FFT-based materialized 2D-DCT baseline would scale as $\mathcal{O}(d^2\log d)$ in compute while still paying the identical $\mathcal{O}(d^2)$ VRAM penalty ($1{,}729\,$MB at $d{=}12{,}288$).
+  \item \textbf{Small-$d$ Crossover \& LoRA-Bank Dominance at $k{=}2d$:} Because PyTorch retains FP32/complex64 FFT autograd intermediates, SFM-PEFT uses \emph{more} training VRAM than dense $U^\top S U$ up through $d{=}4096$ ($272.0$ vs.\ $240.0\,$MB) and only achieves net training/prefill VRAM savings at $d\ge 8192$ ($543.9$ vs.\ $991.9\,$MB). Furthermore, at $k{=}2d$, fair batched-\texttt{einsum} \texttt{LoRA-Bank} ($r{=}1$) is $7.1$--$28.5\times$ faster in training, $3.3$--$3.9\times$ faster in decode ($0.25$--$0.28\,$ms), and uses $2.4$--$12\times$ less VRAM across all widths.
+\end{itemize}
+
+\subsection{Benchmark 2: Open-Ended Continual Generation (\texttt{Qwen2.5-1.5B})}
+\label{sec:bench2}
+\begin{table*}[t]
+\centering
+\caption{\textbf{Benchmark 2: 3-Order Open-Ended Continual Generation on Frozen \texttt{Qwen2.5-1.5B} ($245{,}760$ exact adapter params $= 0.0159\%$).} Metrics: SciQ F1, SQuAD F1, DialogSum ROUGE-L, SQL-Gen F1, OPUS-100 De$\to$En chrF++. Paired two-sided $t$-tests ($n{=}3, df{=}2$) compare \texttt{SFM-PEFT + Raw-Subspace} minus each method. Disjoint rows evaluate ungated routing (\texttt{base\_reject\_pct = 0.0}); std for disjoint rows reflects adapter seed variance on a fixed split/router.}
+\label{tab:bench2}
+\footnotesize
+\setlength{\tabcolsep}{4.0pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}l r c c c ccccc c@{}}
+\toprule
+\textbf{Method} & \textbf{Total State} & \textbf{Route \%} & \textbf{ACC (Mean$\pm$Std)} & \textbf{BWT} & \textbf{SciQ} & \textbf{SQuAD} & \textbf{Dialog} & \textbf{SQL} & \textbf{OPUS} & \textbf{$p$ vs SFM} \\
+\midrule
+Zero-Shot Base & 0 & --- & 30.28 $\pm$ 0.00 & 0.00 & 19.66 & 52.84 & 18.28 & 32.33 & 28.31 & 0.00002* \\
+Seq-LoRA & 245,760 & --- & 33.01 $\pm$ 9.08 & $-$27.97 & 23.68 & 39.83 & 16.34 & 59.75 & 25.46 & 0.05276 \\
+O-LoRA (EMNLP'23) & 245,760 & --- & 48.32 $\pm$ 1.24 & $-$7.79 & 40.44 & 51.33 & 27.42 & 88.76 & 33.64 & \textbf{0.01580*} \\
+FourierFT-Seq (ICML'24) & 245,760 & --- & 52.17 $\pm$ 1.74 & $-$4.00 & 46.05 & 58.14 & 30.12 & 89.91 & 36.60 & 0.13576 \\
+\midrule
+SFM-PEFT + PPCA-Mahal & 376,415 & 60.4 & 46.70 $\pm$ 0.27 & 0.00 & 21.31 & 62.47 & 31.56 & 90.72 & 27.42 & \textbf{0.00013*} \\
+Spatial-RandMask + RawSub & 368,645 & 99.9 & 54.01 $\pm$ 0.66 & 0.00 & 46.27 & 59.92 & 30.63 & 90.87 & 42.35 & 0.36697 \\
+\textbf{SFM-PEFT + Raw-Subspace} & \textbf{368,645} & \textbf{99.9} & \textbf{54.55 $\pm$ 0.16} & \textbf{0.00} & 45.08 & 62.47 & 31.56 & 90.72 & 42.92 & --- \\
+SFM-PEFT + Pooled-Mahal & 2,612,736 & 99.8 & 54.52 $\pm$ 0.15 & 0.00 & 45.08 & 62.47 & 31.56 & 90.72 & 42.77 & 0.10913 \\
+LoRA-Bank + Raw-Subspace & 368,645 & 99.9 & \textbf{55.00 $\pm$ 0.38} & 0.00 & 45.61 & 62.25 & 33.00 & 90.16 & 43.97 & 0.26603 \\
+\midrule
+SFM-PEFT + Oracle-TaskID & 245,760 & 100.0 & 54.57 $\pm$ 0.16 & 0.00 & 45.08 & 62.47 & 31.56 & 90.72 & 43.01 & 0.07418 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.96\textwidth]{figures/fig2_generative_15b.pdf}
+  \caption{\textbf{Benchmark 2: 3-Order Open-Ended Continual Generation on Frozen \texttt{Qwen2.5-1.5B}.} \texttt{SFM-PEFT + Raw-Subspace} ($54.55\pm 0.16$, $\mathrm{BWT}{=}0.0$) significantly beats \texttt{O-LoRA} ($+6.23$, $p{=}0.0158$) and matches \texttt{Oracle-TaskID} ($54.57$), while statistically tying \texttt{LoRA-Bank + Raw-Subspace} ($55.00\pm 0.38$, $p{=}0.266$) and \texttt{Spatial-RandMask} ($54.01\pm 0.66$, $p{=}0.367$). \texttt{PPCA-Mahalanobis} collapses to $46.70$ due to log-determinant bias.}
+  \label{fig:bench2}
+\end{figure*}
+
+Table~\ref{tab:bench2} and Figure~\ref{fig:bench2} summarize Benchmark~2 (auxiliary metrics on \texttt{SFM-PEFT + Raw-Subspace}: SQL Normalized EM $47.5$--$50.0\%$, OPUS-100 BLEU $21.94$--$23.34$). Four key conclusions emerge:
+\begin{enumerate}
+  \item \textbf{Significant Gain Over \texttt{O-LoRA}, Exact Zero Forgetting:} \texttt{Seq-LoRA} suffers severe forgetting ($\mathrm{BWT}{=}-27.97$, $33.01\pm 9.08$; marginal $p{=}0.0528$ vs.\ SFM at $n{=}3$ due to extreme order variance). \texttt{O-LoRA} improves stability ($48.32\pm 1.24$, $\mathrm{BWT}{=}-7.79$) but still trails \texttt{SFM-PEFT + Raw-Subspace} by $-6.23$ points ($t{=}7.861, p{=}0.0158$). \texttt{FourierFT-Seq} reduces forgetting further ($52.17\pm 1.74$, $\mathrm{BWT}{=}-4.00$; $p{=}0.1358$ vs.\ SFM).
+  \item \textbf{Scale-Invariant Routing Beats Both PPCA and Pooled Mahalanobis on Efficiency:} On frozen Layer-19 prompt embeddings, \texttt{Raw-Subspace} attains $99.90\%$ routing ($[100,100,100,100,99.5]\%$) in $0.323\,$ms/32 using $122{,}885$ parameters---matching \texttt{Pooled-Mahalanobis} ($99.80\%$, $46.12\,$ms/32, $2.37\,$M params) at $143\times$ lower latency and $19.3\times$ less router state, and finishing within $0.02$ points of \texttt{Oracle-TaskID} ($54.57$, $p{=}0.074$).
+  \item \textbf{Catastrophic Failure of \texttt{PPCA-Mahalanobis}:} \texttt{PPCA-Mahalanobis} collapses to $60.40\%$ routing ($2.0\%$ on SciQ, $0.0\%$ on OPUS De$\to$En), funneling $190/200$ SciQ and $192/200$ OPUS queries into \texttt{T3: SQL-Gen} and dropping ACC to $46.70$ ($p{=}0.00013$). The root cause is mathematical: boilerplate \texttt{CREATE TABLE} SQL prompts have much smaller residual isotropic variance $\sigma_3^2$ across $d{-}r_s{=}1520$ dimensions, so $(d{-}r_s)\log\sigma_3^2$ acts as a negative-log-likelihood attractor that swamps Mahalanobis distance.
+  \item \textbf{Two-Factor Attribution (Honest Parity with \texttt{LoRA-Bank} \& \texttt{Spatial-RandMask}):} Under identical \texttt{Raw-Subspace} routing, \texttt{LoRA-Bank} ($55.00\pm 0.38$, $p{=}0.266$; $872\,$ms/step) and \texttt{Spatial-RandMask} ($54.01\pm 0.66$, $p{=}0.367$; $1{,}092\,$ms/step) statistically tie \texttt{SFM-PEFT} ($54.55\pm 0.16$; $1{,}623\,$ms/step). We note that \texttt{SFM-PEFT} hit the lower boundary of its T0 calibration LR grid ($3\times 10^{-3}$, calib F1 $47.64$ vs.\ $49.34$ for \texttt{LoRA-Bank}), which may partially explain the $-0.45$ point gap; nonetheless, at $k{=}2d$ on 1.5B generation, 2D-DCT provides lower seed variance ($\pm 0.16$) rather than higher mean accuracy.
+\end{enumerate}
+
+\subsection{Benchmark 2 (H3): Split-Conformal OOD Fallback}
+\label{sec:h3}
+\begin{table}[t]
+\centering
+\caption{\textbf{Benchmark 2 (H3): Split-Conformal OOD Fallback on 200 \texttt{WikiText-2} Chunks and 500 Stratified \texttt{MMLU} Questions (Standard vs.\ Matched-Wrapper).} Base reference: \texttt{WikiText-2 PPL = 18.02}, \texttt{MMLU-Std = 56.0\%}, \texttt{MMLU-Wrap = 53.6\%}. Sequential Order-0 baselines (always active, 100\% FA): \texttt{Seq-LoRA} ($18.11$ PPL / $57.8\%$ Std), \texttt{O-LoRA} ($18.43$ / $56.4\%$), \texttt{FourierFT-Seq} ($18.33$ / $56.2\%$).}
+\label{tab:h3}
+\scriptsize
+\setlength{\tabcolsep}{3.0pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}l c c cc cc c@{}}
+\toprule
+& & \textbf{WT-2} & \multicolumn{2}{c}{\textbf{MMLU-Std (500q)}} & \multicolumn{2}{c}{\textbf{MMLU-Wrap (500q)}} & \textbf{ID Rej.} \\
+\cmidrule(lr){4-5} \cmidrule(lr){6-7}
+\textbf{Gate} & $q$ & \textbf{PPL (FA\%)} & \textbf{Acc} & \textbf{FA (Sci/Non)} & \textbf{Acc} & \textbf{FA (Sci/Non)} & \textbf{Mean\%} \\
+\midrule
+\multirow{5}{*}{\textbf{RawSub}}
+& 0.01 & 19.41 (99.0) & 56.2 & 29.0 (5.2/52.8) & 53.2 & 32.6 (9.6/55.6) & 2.4 \\
+& 0.02 & 18.83 (61.0) & 56.0 & 11.8 (4.4/19.2) & 53.4 & 16.2 (5.6/26.8) & 4.3 \\
+& 0.05 & 18.55 (43.0) & 56.2 & 7.8 (3.2/12.4) & 53.4 & 11.8 (2.4/21.2) & 7.8 \\
+& 0.10 & 18.43 (33.0) & 56.2 & 6.8 (2.8/10.8) & 53.4 & 9.6 (2.0/17.2) & 11.6 \\
+& 0.20 & 18.27 (23.5) & 56.0 & 3.8 (2.0/5.6) & 53.6 & 7.2 (2.0/12.4) & 22.9 \\
+\midrule
+\textbf{PPCA} & 0.05 & 18.66 (43.0) & 56.0 & 3.2 (0.0/6.4) & 53.4 & 4.2 (0.4/8.0) & 43.4 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.96\textwidth]{figures/fig3_conformal_h3_pareto.pdf}
+  \caption{\textbf{Benchmark 2 (H3): Split-Conformal OOD Pareto Frontier Across $q\in[0.01, 0.20]$.} (a)~\texttt{Raw-Subspace} monotonically suppresses both Standard and Matched-Wrapper MMLU false activation while avoiding \texttt{PPCA}'s $39.5$--$53.0\%$ in-distribution collapse. (b)~MMLU accuracy remains flat near frozen base ($56.0$--$56.2\%$ Std; $53.4$--$53.6\%$ Wrap), whereas WikiText-2 PPL improves monotonically from $19.41$ to $18.27$ as $q$ increases.}
+  \label{fig:h3}
+\end{figure*}
+
+Table~\ref{tab:h3} and Figure~\ref{fig:h3} show that split-conformal gating on \texttt{Raw-Subspace} monotonically reduces MMLU false activation under \emph{both} Standard ($29.0\%\to 3.8\%$) and Matched-Wrapper ($32.6\%\to 7.2\%$) prompts, proving that OOD rejection operates on semantic representation geometry rather than prompt-template shortcuts. Notably, Science MMLU false activation drops to $2.0$--$3.2\%$ ($q\ge 0.05$) even with \texttt{SciQ} in the task bank, while Non-Science MMLU accounts for $80$--$90\%$ of remaining false activations due to prose overlap with SQuAD/DialogSum.
+
+\paragraph{Candid H3 Limitations.}
+Three important caveats must be stated explicitly: (1)~Because \texttt{WikiText-2} consists of Wikipedia articles that semantically overlap \texttt{T1: SQuAD}, false activation remains $23.5$--$43.0\%$ at $q{=}0.20$--$0.05$, yielding PPL $18.27$--$18.55$ versus $18.02$ for the frozen base and $18.11$--$18.43$ for sequential PEFT baselines (which also achieved $56.2$--$57.8\%$ on \texttt{MMLU-Std}); thus SFM-PEFT does \emph{not} beat sequential baselines on Bench~2 general-ability retention. (2)~Empirical ID false rejection slightly exceeds nominal $q$ ($7.8\%$ at $q{=}0.05$, $22.9\%$ at $q{=}0.20$) due to single-split finite-sample variance at $n_c{=}200$. (3)~In Table~\ref{tab:bench2}, ID ACC ($54.55$) was evaluated \emph{ungated} (\texttt{base\_reject\_pct = 0.0}); directly measuring gated ID ACC at each $q$ (which trades $\sim 1.9$--$5.6$ implied ID points for OOD safety at $q{=}0.05$--$0.20$) is required for a strict joint operating-point curve.
+
+\subsection{Benchmark 3: Multi-Order, Multi-Split 17-Class CIL (\texttt{Qwen2.5-0.5B})}
+\label{sec:bench3}
+\begin{table*}[t]
+\centering
+\caption{\textbf{Benchmark 3: 3 Independent $(\text{split}, \text{order})$ Configurations on Frozen \texttt{Qwen2.5-0.5B} ($143{,}360$ exact adapter params).} All paired two-sided $t$-tests ($n{=}3, df{=}2$) compare \texttt{SFM-PEFT + Raw-Subspace} minus each method.}
+\label{tab:bench3}
+\footnotesize
+\setlength{\tabcolsep}{4.8pt}
+\begin{tabular}{@{}l r c c c c c@{}}
+\toprule
+\textbf{Method} & \textbf{Total State} & \textbf{Route \%} & \textbf{ACC (Mean$\pm$Std)} & \textbf{BWT} & \textbf{ms/step} & \textbf{$p$ vs SFM+RawSub} \\
+\midrule
+Zero-Shot Base & 0 & --- & 25.57 $\pm$ 0.41 & 0.00 & --- & 0.00003* \\
+FourierFT-Seq (ICML'24) & 143,360 & --- & 15.00 $\pm$ 5.19 & $-$82.08 & 930.1 & \textbf{0.00222*} \\
+O-LoRA (EMNLP'23) & 143,360 & --- & 15.52 $\pm$ 6.31 & $-$80.88 & 363.9 & \textbf{0.00325*} \\
+Seq-LoRA & 143,360 & --- & 15.68 $\pm$ 5.66 & $-$82.95 & 334.4 & \textbf{0.00266*} \\
+RanPAC-Frozen (NeurIPS'23) & 20,516,864 & --- & 74.39 $\pm$ 0.18 & $-$1.22 & --- & \textbf{0.00031*} \\
+\midrule
+LoRA-Bank + Raw-Subspace & 215,045 & 97.72 & 79.94 $\pm$ 1.41 & 0.00 & 333.1 & 0.08921 \\
+SFM-PEFT + PPCA-Mahal & 219,615 & 97.21 & 81.51 $\pm$ 0.28 & 0.00 & 780.0 & 0.06794 \\
+Spatial-RandMask + RawSub & 215,045 & 97.72 & 81.69 $\pm$ 1.10 & 0.00 & 469.1 & 0.53190 \\
+\textbf{SFM-PEFT + Raw-Subspace} & \textbf{215,045} & \textbf{97.72} & \textbf{82.05 $\pm$ 0.30} & \textbf{0.00} & 780.0 & --- \\
+\textbf{SFM-PEFT + Pooled-Mahal} & \textbf{950,656} & \textbf{99.15} & \textbf{83.09 $\pm$ 0.20} & \textbf{0.00} & 780.0 & \textbf{0.01869*} \\
+\midrule
+SFM-PEFT + Oracle-TaskID & 143,360 & 100.00 & 83.68 $\pm$ 0.22 & 0.00 & 780.0 & 0.02341* \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.96\textwidth]{figures/fig4_multiorder_05b.pdf}
+  \caption{\textbf{Benchmark 3: Multi-Order, Multi-Split 17-Class CIL on Frozen \texttt{Qwen2.5-0.5B}.} (a)~Disjoint routed methods eliminate the $-81\%$ to $-83\%$ forgetting of sequential PEFT and beat \texttt{RanPAC-Frozen} ($74.39\%$) by $+7.66\%$ to $+8.70\%$. (b)~Accuracy vs.\ persistent state Pareto frontier: \texttt{SFM-PEFT + Raw-Subspace} ($215\,$K params, $82.05\%$) uses $95.4\times$ less state than \texttt{RanPAC-Frozen} ($20.5\,$M).}
+  \label{fig:bench3}
+\end{figure*}
+
+Table~\ref{tab:bench3} and Figure~\ref{fig:bench3} report Benchmark~3 across all three independent $(\text{split}, \text{order})$ configurations:
+\begin{itemize}
+  \item \textbf{Eliminating Total Sequential Collapse:} Under shared 17-class verbalizer prediction, \texttt{Seq-LoRA} ($15.68\%$), \texttt{O-LoRA} ($15.52\%$), and \texttt{FourierFT-Seq} ($15.00\%$) collapse completely on earlier tasks ($\mathrm{BWT}{=}-80.9\%$ to $-83.0\%$), whereas \texttt{SFM-PEFT + Raw-Subspace} achieves $82.05\pm 0.30\%$ ($p{<}0.004$ vs.\ all three).
+  \item \textbf{Beating \texttt{RanPAC-Frozen} with $95.4\times$ Smaller State:} \texttt{SFM-PEFT + Raw-Subspace} outperforms \texttt{RanPAC-Frozen} ($74.39\pm 0.18\%$) by $+7.66\%$ ($t{=}56.632, p{=}0.00031$) while storing $215{,}045$ total persistent parameters vs.\ $20{,}516{,}864$ ($95.4\times$ smaller)---particularly on Emotion ($87.4\%$ vs.\ $61.4\%$) and MNLI ($49.9\%$ vs.\ $36.1\%$), where updating top-8 transformer attention layers unlocks non-linear reasoning impossible for a frozen last-layer linear probe. (We note \texttt{RanPAC-Frozen} hit its upper ridge boundary $\lambda{=}10^4$ on all 3 splits.)
+  \item \textbf{Router \& Basis Trade-Offs:} Unlike Bench~2, \texttt{PPCA-Mahalanobis} succeeds on homogeneous text-classification prompts ($97.21\%$ routing, $81.51\%$), confirming that PPCA's Bench~2 collapse was driven specifically by cross-task variance heterogeneity. Meanwhile, \texttt{Pooled-Mahalanobis} ($99.15\%$ routing, $83.09\pm 0.20\%$) significantly outperforms \texttt{Raw-Subspace} ($+1.04\%$, $p{=}0.0187$, noting \texttt{Pooled-Mahalanobis} also fitted on all $2{,}000$ vs.\ $1{,}800$ samples) at the cost of $11.3\times$ larger router state ($807\,$K vs.\ $72\,$K) and $\mathcal{O}(d^2)$ scaling. Finally, \texttt{SFM-PEFT} beats rank-1 \texttt{LoRA-Bank} on 3/3 splits ($82.05\%$ vs.\ $79.94\%$, notably $+5.4\%$ on MNLI and $+5.5\%$ on Emotion), though $p{=}0.0892$ is non-significant at $n{=}3$, and ties \texttt{Spatial-RandMask} ($81.69\pm 1.10\%$, $p{=}0.5319$) while maintaining $3.7$--$4.7\times$ tighter cross-split std ($\pm 0.30\%$).
+\end{itemize}
+
+% ==============================================================================
+\section{Limitations and Future Work}
+\label{sec:limitations}
+% ==============================================================================
+In keeping with our independent forensic audit, we highlight six concrete limitations that define the exact scope of our claims and motivate follow-up work:
+\begin{enumerate}
+  \item \textbf{Why 2D-DCT vs.\ \texttt{LoRA-Bank} at $k{=}2d$?} At exact rank-1 parameter parity ($k{=}2d$), \texttt{LoRA-Bank + Raw-Subspace} matches \texttt{SFM-PEFT} in Bench~2 accuracy and dominates Bench~1 speed and VRAM. The true theoretical niche of matrix-free 2D-DCT lies in the \emph{sub-rank-1 parameter regime} ($k \in \{d/8, d/4, d/2\} < 2d$), where integer-rank LoRA ($r\ge 1$) cannot exist, and in high-$T$ ($T{\ge}20$) continual banks. Evaluating $k < 2d$ is our top priority next experiment.
+  \item \textbf{Benchmark 1 Baseline \& Kernel Optimization:} Our materialized baseline computes $\mathcal{O}(d^3)$ dense $U^\top S U$ rather than $\mathcal{O}(d^2\log d)$ 2D-FFT/DCT, and our \texttt{idct1d\_ortho} uses \texttt{ifft} rather than \texttt{irfft} without recomputed backward checkpoints. Implementing \texttt{irfft} + custom backward recomputation will cut SFM-PEFT's FP32/complex64 training VRAM by $\sim 2$--$3\times$, and comparing directly against $\mathcal{O}(d^2\log d)$ materialized 2D-DCT will yield an even sharper systems comparison.
+  \item \textbf{Dataset Splitting Caveat:} Both Bench~2 and Bench~3 sampled train/calib/test from shuffled HuggingFace \texttt{train} splits rather than official \texttt{validation} splits. Although symmetric across all methods, this permits shared SQuAD paragraphs, SQL table schemas, and SST-2 phrase subtrees across splits, inflating absolute scores and router separability.
+  \item \textbf{Gated In-Distribution Evaluation \& OOD Overlap:} Directly measuring Bench~2 ID generative ACC with the conformal gate active across $q$, expanding OOD benchmarks beyond Wikipedia-overlapping \texttt{WikiText-2}, and evaluating sequential baselines on \texttt{MMLU-Wrap} will close the remaining H3 evaluation gap.
+  \item \textbf{Architectural \& Scale Boundaries:} Freezing the lower $67$--$71\%$ of layers guarantees zero routing drift but prevents deep lower-layer adaptation and positive cross-task transfer. Scaling to $7\text{B}$--$70\text{B}$ models, $T{=}20$--$50$ tasks, $n{=}5$ runs, and multi-paragraph generation remains open.
+  \item \textbf{Runtime Index Buffers:} While \texttt{SFM-PEFT}'s CSR indices are non-trainable and regenerable from a single 64-bit seed, they occupy runtime integer memory during active inference.
+\end{enumerate}
+
+% ==============================================================================
+\section{Conclusion}
+% ==============================================================================
+We presented an audited systems and continual-learning study of \textbf{SFM-PEFT}, demonstrating an algebraically exact matrix-free 2D-DCT CSR operator that eliminates $\mathcal{O}(d^2)$ weight materialization at large hidden widths ($d\ge 8192$), achieves exact zero forgetting across continual generative and class-incremental LLM streams, significantly outperforms \texttt{O-LoRA} and \texttt{RanPAC-Frozen}, and provides scale-invariant, drift-free subspace routing with matched-wrapper-verified conformal OOD suppression. Equally importantly, our rigorous two-factor ablations and blank-context audit delineate exactly where spectral multiplexing helps (high-rank expressivity at tight budgets, cross-split stability, zero $\mathcal{O}(d^2)$ materialization) and where simpler disjoint \texttt{LoRA-Bank} ($r{=}1$) currently remains superior in compute efficiency---charting a transparent, falsifiable roadmap toward sub-rank-1 continual foundation models.
+
+\bibliographystyle{plain}
+\begin{thebibliography}{12}
+
+\bibitem{hu2022lora}
+E.~J. Hu, Y.~Shen, P.~Wallis, Z.~Allen-Zhu, Y.~Li, S.~Wang, L.~Wang, and W.~Chen.
+\newblock {LoRA}: Low-rank adaptation of large language models.
+\newblock In \emph{ICLR}, 2022.
+
+\bibitem{gao2024fourierft}
+Z.~Gao, Q.~Wang, A.~Chen, Z.~Liu, B.~Wu, L.~Chen, and J.~Li.
+\newblock Parameter-efficient fine-tuning with discrete {Fourier} transform.
+\newblock In \emph{ICML}, 2024.
+
+\bibitem{wang2023olora}
+X.~Wang, T.~Chen, Q.~Ge, H.~Xia, R.~Bao, R.~Zheng, Q.~Zhang, T.~Gui, and X.~Huang.
+\newblock Orthogonal subspace learning for language model continual learning.
+\newblock In \emph{Findings of EMNLP}, 2023.
+
+\bibitem{mcdonnell2023ranpac}
+M.~D. McDonnell, D.~Gong, A.~Parvaneh, E.~Abbasnejad, and A.~van~den Hengel.
+\newblock {RanPAC}: Random projections and pre-trained models for continual learning.
+\newblock In \emph{NeurIPS}, 2023.
+
+\bibitem{wang2023trace}
+X.~Wang, Y.~Zhang, T.~Chen, S.~Gao, S.~Jin, X.~Yang, Z.~Xi, R.~Zheng, Y.~Zou, T.~Gui, Q.~Zhang, and X.~Huang.
+\newblock {TRACE}: A comprehensive benchmark for continual learning in large language models.
+\newblock \emph{arXiv:2310.06762}, 2023.
+
+\bibitem{mallya2018packnet}
+A.~Mallya and S.~Lazebnik.
+\newblock {PackNet}: Adding multiple tasks to a single network by iterative pruning.
+\newblock In \emph{CVPR}, 2018.
+
+\bibitem{sheng2024slora}
+Y.~Sheng, S.~Cao, D.~Li, C.~Hooper, N.~Lee, S.~Yang, C.~Chou, B.~Zhu, L.~Zheng, K.~Keutzer, J.~E. Gonzalez, and I.~Stoica.
+\newblock {S-LoRA}: Serving thousands of concurrent {LoRA} adapters.
+\newblock In \emph{MLSys}, 2024.
+
+\bibitem{mu2018all}
+J.~Mu and P.~Viswanath.
+\newblock All-but-the-top: Simple and effective postprocessing for word representations.
+\newblock In \emph{ICLR}, 2018.
+
+\bibitem{tipping1999ppca}
+M.~E. Tipping and C.~M. Bishop.
+\newblock Probabilistic principal component analysis.
+\newblock \emph{Journal of the Royal Statistical Society: Series B}, 61(3):611--622, 1999.
+
+\bibitem{makhoul1980fast}
+J.~Makhoul.
+\newblock A fast cosine transform in one and two dimensions.
+\newblock \emph{IEEE Trans. Acoustics, Speech, and Signal Processing}, 28(1):27--34, 1980.
+
+\bibitem{lei2018distribution}
+J.~Lei, M.~G'Sell, A.~Rinaldo, R.~J. Tibshirani, and L.~Wasserman.
+\newblock Distribution-free predictive inference for regression.
+\newblock \emph{JASA}, 113(523):1094--1111, 2018.
+
+\bibitem{angelopoulos2023conformal}
+A.~N. Angelopoulos and S.~Bates.
+\newblock Conformal prediction: A gentle introduction.
+\newblock \emph{Foundations and Trends in Machine Learning}, 16(4):494--591, 2023.
+
+\end{thebibliography}
+
+\end{document}

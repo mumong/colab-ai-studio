@@ -1,0 +1,722 @@
+{
+  "benchmark": "bench3_multiorder_multisplit_qwen25_05b",
+  "backbone": "Qwen/Qwen2.5-0.5B",
+  "gpu": "Tesla T4",
+  "dtype": "torch.float16",
+  "split_order_configs": [
+    {
+      "idx": 0,
+      "split_seed": 42,
+      "order": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "idx": 1,
+      "split_seed": 123,
+      "order": [
+        4,
+        2,
+        0,
+        3,
+        1
+      ]
+    },
+    {
+      "idx": 2,
+      "split_seed": 2026,
+      "order": [
+        3,
+        1,
+        4,
+        0,
+        2
+      ]
+    }
+  ],
+  "t0_4pt_calib_tuning": {
+    "SFM-PEFT": {
+      "lr": 0.01,
+      "alpha": 10.0,
+      "t0_calib_acc": 90.0
+    },
+    "Spatial-RandMask": {
+      "lr": 0.01,
+      "alpha": 10.0,
+      "t0_calib_acc": 90.5
+    },
+    "FourierFT-Seq": {
+      "lr": 0.01,
+      "alpha": 5.0,
+      "t0_calib_acc": 92.0
+    },
+    "Seq-LoRA": {
+      "lr": 0.001,
+      "alpha": 16.0,
+      "t0_calib_acc": 90.0
+    },
+    "O-LoRA": {
+      "lr": 0.001,
+      "alpha": 16.0,
+      "t0_calib_acc": 91.0
+    },
+    "LoRA-Bank": {
+      "lr": 0.001,
+      "alpha": 16.0,
+      "t0_calib_acc": 91.0
+    }
+  },
+  "unit_tests": {
+    "h16_same_batch_max_diff": 0.0
+  },
+  "param_ledger": {
+    "RanPAC-Frozen": {
+      "adapter_params": 0,
+      "router_params": 20516864,
+      "total_persistent_params": 20516864
+    },
+    "Seq-LoRA": {
+      "adapter_params": 143360,
+      "router_params": 0,
+      "total_persistent_params": 143360
+    },
+    "O-LoRA": {
+      "adapter_params": 143360,
+      "router_params": 0,
+      "total_persistent_params": 143360
+    },
+    "FourierFT-Seq": {
+      "adapter_params": 143360,
+      "router_params": 0,
+      "total_persistent_params": 143360
+    },
+    "LoRA-Bank + Raw-Subspace": {
+      "adapter_params": 143360,
+      "router_params": 71685,
+      "total_persistent_params": 215045
+    },
+    "Spatial-RandMask + Raw-Subspace": {
+      "adapter_params": 143360,
+      "router_params": 71685,
+      "total_persistent_params": 215045
+    },
+    "SFM-PEFT + Raw-Subspace": {
+      "adapter_params": 143360,
+      "router_params": 71685,
+      "total_persistent_params": 215045
+    },
+    "SFM-PEFT + PPCA-Mahalanobis": {
+      "adapter_params": 143360,
+      "router_params": 76255,
+      "total_persistent_params": 219615
+    },
+    "SFM-PEFT + Pooled-Mahalanobis": {
+      "adapter_params": 143360,
+      "router_params": 807296,
+      "total_persistent_params": 950656
+    },
+    "SFM-PEFT + Oracle-TaskID": {
+      "adapter_params": 143360,
+      "router_params": 0,
+      "total_persistent_params": 143360
+    }
+  },
+  "main_3config_results": {
+    "Zero-Shot Qwen2.5-0.5B": {
+      "ACC_mean": 25.57,
+      "ACC_std_sample": 0.41,
+      "BWT_mean": 0.0,
+      "per_config": [
+        {
+          "ACC": 25.28,
+          "Plasticity": 25.28,
+          "BWT": 0.0,
+          "final_per_task": [
+            79.6,
+            39.4,
+            5.0,
+            1.4,
+            1.0
+          ]
+        },
+        {
+          "ACC": 25.4,
+          "Plasticity": 25.4,
+          "BWT": 0.0,
+          "final_per_task": [
+            78.6,
+            39.2,
+            6.6,
+            1.2,
+            1.41
+          ]
+        },
+        {
+          "ACC": 26.04,
+          "Plasticity": 26.04,
+          "BWT": 0.0,
+          "final_per_task": [
+            80.2,
+            41.2,
+            6.8,
+            1.2,
+            0.8
+          ]
+        }
+      ]
+    },
+    "RanPAC-Frozen": {
+      "ACC_mean": 74.39,
+      "ACC_std_sample": 0.18,
+      "BWT_mean": -1.22,
+      "per_config": [
+        {
+          "ACC": 74.43,
+          "Plasticity": 74.87,
+          "BWT": -0.55,
+          "final_per_task": [
+            90.6,
+            99.2,
+            85.6,
+            59.6,
+            37.15
+          ],
+          "best_lam": 10000.0
+        },
+        {
+          "ACC": 74.19,
+          "Plasticity": 75.31,
+          "BWT": -1.4,
+          "final_per_task": [
+            88.8,
+            99.6,
+            84.8,
+            61.4,
+            36.35
+          ],
+          "best_lam": 10000.0
+        },
+        {
+          "ACC": 74.55,
+          "Plasticity": 75.91,
+          "BWT": -1.7,
+          "final_per_task": [
+            89.4,
+            98.2,
+            87.0,
+            63.2,
+            34.94
+          ],
+          "best_lam": 10000.0
+        }
+      ]
+    },
+    "Seq-LoRA": {
+      "ACC_mean": 15.68,
+      "ACC_std_sample": 5.66,
+      "BWT_mean": -82.95,
+      "per_config": [
+        {
+          "ACC": 9.24,
+          "Plasticity": 82.52,
+          "BWT": -91.6,
+          "final_per_task": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            46.18
+          ],
+          "train_ms_per_step": 334.08
+        },
+        {
+          "ACC": 19.84,
+          "Plasticity": 80.27,
+          "BWT": -75.54,
+          "final_per_task": [
+            0.0,
+            99.2,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "train_ms_per_step": 334.44
+        },
+        {
+          "ACC": 17.96,
+          "Plasticity": 83.32,
+          "BWT": -81.7,
+          "final_per_task": [
+            0.0,
+            0.0,
+            89.8,
+            0.0,
+            0.0
+          ],
+          "train_ms_per_step": 334.59
+        }
+      ]
+    },
+    "O-LoRA": {
+      "ACC_mean": 15.52,
+      "ACC_std_sample": 6.31,
+      "BWT_mean": -80.88,
+      "per_config": [
+        {
+          "ACC": 8.27,
+          "Plasticity": 81.11,
+          "BWT": -91.05,
+          "final_per_task": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            41.37
+          ],
+          "train_ms_per_step": 364.47
+        },
+        {
+          "ACC": 19.8,
+          "Plasticity": 78.84,
+          "BWT": -73.79,
+          "final_per_task": [
+            0.0,
+            99.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "train_ms_per_step": 364.33
+        },
+        {
+          "ACC": 18.48,
+          "Plasticity": 80.71,
+          "BWT": -77.79,
+          "final_per_task": [
+            0.2,
+            1.8,
+            90.4,
+            0.0,
+            0.0
+          ],
+          "train_ms_per_step": 363.03
+        }
+      ]
+    },
+    "FourierFT-Seq": {
+      "ACC_mean": 15.0,
+      "ACC_std_sample": 5.19,
+      "BWT_mean": -82.08,
+      "per_config": [
+        {
+          "ACC": 9.32,
+          "Plasticity": 82.0,
+          "BWT": -90.85,
+          "final_per_task": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            46.59
+          ],
+          "train_ms_per_step": 930.54
+        },
+        {
+          "ACC": 19.48,
+          "Plasticity": 80.2,
+          "BWT": -75.9,
+          "final_per_task": [
+            0.0,
+            97.4,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "train_ms_per_step": 930.18
+        },
+        {
+          "ACC": 16.2,
+          "Plasticity": 79.8,
+          "BWT": -79.49,
+          "final_per_task": [
+            0.0,
+            0.0,
+            81.0,
+            0.0,
+            0.0
+          ],
+          "train_ms_per_step": 929.54
+        }
+      ]
+    },
+    "LoRA-Bank + Raw-Subspace": {
+      "ACC_mean": 79.94,
+      "ACC_std_sample": 1.41,
+      "BWT_mean": 0.0,
+      "per_config": [
+        {
+          "ACC": 80.76,
+          "Oracle_ACC": 82.0,
+          "BWT": 0.0,
+          "Routing_ACC": 98.28,
+          "final_per_task": [
+            89.2,
+            99.6,
+            87.6,
+            82.4,
+            44.98
+          ],
+          "train_ms_per_step": 332.93
+        },
+        {
+          "ACC": 78.31,
+          "Oracle_ACC": 80.2,
+          "BWT": 0.0,
+          "Routing_ACC": 97.4,
+          "final_per_task": [
+            86.8,
+            98.0,
+            84.6,
+            79.4,
+            42.77
+          ],
+          "train_ms_per_step": 333.06
+        },
+        {
+          "ACC": 80.76,
+          "Oracle_ACC": 82.76,
+          "BWT": 0.0,
+          "Routing_ACC": 97.48,
+          "final_per_task": [
+            89.0,
+            98.8,
+            86.6,
+            83.8,
+            45.58
+          ],
+          "train_ms_per_step": 333.19
+        }
+      ],
+      "Routing_ACC_mean": 97.72,
+      "Routing_ACC_std_sample": 0.49
+    },
+    "Spatial-RandMask + Raw-Subspace": {
+      "ACC_mean": 81.69,
+      "ACC_std_sample": 1.1,
+      "BWT_mean": 0.0,
+      "per_config": [
+        {
+          "ACC": 82.96,
+          "Oracle_ACC": 84.28,
+          "BWT": 0.0,
+          "Routing_ACC": 98.28,
+          "final_per_task": [
+            91.2,
+            99.0,
+            88.0,
+            88.2,
+            48.39
+          ],
+          "train_ms_per_step": 468.71
+        },
+        {
+          "ACC": 80.96,
+          "Oracle_ACC": 82.64,
+          "BWT": 0.0,
+          "Routing_ACC": 97.4,
+          "final_per_task": [
+            88.2,
+            98.4,
+            82.6,
+            84.6,
+            51.0
+          ],
+          "train_ms_per_step": 468.98
+        },
+        {
+          "ACC": 81.16,
+          "Oracle_ACC": 82.84,
+          "BWT": 0.0,
+          "Routing_ACC": 97.48,
+          "final_per_task": [
+            88.2,
+            98.4,
+            85.4,
+            86.6,
+            47.19
+          ],
+          "train_ms_per_step": 469.51
+        }
+      ],
+      "Routing_ACC_mean": 97.72,
+      "Routing_ACC_std_sample": 0.49
+    },
+    "SFM-PEFT + Raw-Subspace": {
+      "ACC_mean": 82.05,
+      "ACC_std_sample": 0.3,
+      "BWT_mean": 0.0,
+      "per_config": [
+        {
+          "ACC": 82.36,
+          "Oracle_ACC": 83.48,
+          "BWT": 0.0,
+          "Routing_ACC": 98.28,
+          "final_per_task": [
+            88.8,
+            99.0,
+            87.2,
+            87.8,
+            49.0
+          ],
+          "train_ms_per_step": 779.99
+        },
+        {
+          "ACC": 81.76,
+          "Oracle_ACC": 83.64,
+          "BWT": 0.0,
+          "Routing_ACC": 97.4,
+          "final_per_task": [
+            86.4,
+            98.8,
+            86.0,
+            87.0,
+            50.6
+          ],
+          "train_ms_per_step": 779.94
+        },
+        {
+          "ACC": 82.04,
+          "Oracle_ACC": 83.92,
+          "BWT": 0.0,
+          "Routing_ACC": 97.48,
+          "final_per_task": [
+            88.2,
+            98.8,
+            85.8,
+            87.4,
+            50.0
+          ],
+          "train_ms_per_step": 780.05
+        }
+      ],
+      "Routing_ACC_mean": 97.72,
+      "Routing_ACC_std_sample": 0.49
+    },
+    "SFM-PEFT + PPCA-Mahalanobis": {
+      "ACC_mean": 81.51,
+      "ACC_std_sample": 0.28,
+      "BWT_mean": 0.0,
+      "per_config": [
+        {
+          "ACC": 81.8,
+          "Oracle_ACC": 83.48,
+          "BWT": 0.0,
+          "Routing_ACC": 97.72,
+          "final_per_task": [
+            88.6,
+            97.2,
+            86.4,
+            87.8,
+            49.0
+          ],
+          "train_ms_per_step": 779.99
+        },
+        {
+          "ACC": 81.48,
+          "Oracle_ACC": 83.64,
+          "BWT": 0.0,
+          "Routing_ACC": 97.24,
+          "final_per_task": [
+            87.0,
+            98.0,
+            84.4,
+            87.0,
+            51.0
+          ],
+          "train_ms_per_step": 779.94
+        },
+        {
+          "ACC": 81.24,
+          "Oracle_ACC": 83.92,
+          "BWT": 0.0,
+          "Routing_ACC": 96.68,
+          "final_per_task": [
+            87.2,
+            97.2,
+            84.8,
+            86.2,
+            50.8
+          ],
+          "train_ms_per_step": 780.05
+        }
+      ],
+      "Routing_ACC_mean": 97.21,
+      "Routing_ACC_std_sample": 0.52
+    },
+    "SFM-PEFT + Pooled-Mahalanobis": {
+      "ACC_mean": 83.09,
+      "ACC_std_sample": 0.2,
+      "BWT_mean": 0.0,
+      "per_config": [
+        {
+          "ACC": 83.12,
+          "Oracle_ACC": 83.48,
+          "BWT": 0.0,
+          "Routing_ACC": 99.36,
+          "final_per_task": [
+            89.8,
+            99.0,
+            88.8,
+            88.2,
+            49.8
+          ],
+          "train_ms_per_step": 779.99
+        },
+        {
+          "ACC": 82.88,
+          "Oracle_ACC": 83.64,
+          "BWT": 0.0,
+          "Routing_ACC": 98.88,
+          "final_per_task": [
+            87.4,
+            99.2,
+            87.6,
+            88.2,
+            52.01
+          ],
+          "train_ms_per_step": 779.94
+        },
+        {
+          "ACC": 83.28,
+          "Oracle_ACC": 83.92,
+          "BWT": 0.0,
+          "Routing_ACC": 99.2,
+          "final_per_task": [
+            88.8,
+            99.4,
+            87.8,
+            88.0,
+            52.41
+          ],
+          "train_ms_per_step": 780.05
+        }
+      ],
+      "Routing_ACC_mean": 99.15,
+      "Routing_ACC_std_sample": 0.24
+    },
+    "SFM-PEFT + Oracle-TaskID": {
+      "ACC_mean": 83.68,
+      "ACC_std_sample": 0.22,
+      "BWT_mean": 0.0,
+      "per_config": [
+        {
+          "ACC": 83.48,
+          "BWT": 0.0,
+          "Routing_ACC": 100.0,
+          "final_per_task": [
+            89.8,
+            99.2,
+            89.2,
+            88.8,
+            50.4
+          ],
+          "train_ms_per_step": 779.99
+        },
+        {
+          "ACC": 83.64,
+          "BWT": 0.0,
+          "Routing_ACC": 100.0,
+          "final_per_task": [
+            89.2,
+            99.4,
+            88.2,
+            88.6,
+            52.81
+          ],
+          "train_ms_per_step": 779.94
+        },
+        {
+          "ACC": 83.92,
+          "BWT": 0.0,
+          "Routing_ACC": 100.0,
+          "final_per_task": [
+            90.0,
+            99.4,
+            88.6,
+            88.4,
+            53.21
+          ],
+          "train_ms_per_step": 780.05
+        }
+      ],
+      "Routing_ACC_mean": 100.0,
+      "Routing_ACC_std_sample": 0.0
+    }
+  },
+  "paired_ttests_vs_sfm_raw_subspace": {
+    "Zero-Shot Qwen2.5-0.5B": {
+      "diff_sfm_minus_other": 56.48,
+      "paired_t": 177.895,
+      "p_value_two_sided": 3e-05,
+      "significant_p05": true
+    },
+    "RanPAC-Frozen": {
+      "diff_sfm_minus_other": 7.66,
+      "paired_t": 56.632,
+      "p_value_two_sided": 0.00031,
+      "significant_p05": true
+    },
+    "Seq-LoRA": {
+      "diff_sfm_minus_other": 66.37,
+      "paired_t": 19.348,
+      "p_value_two_sided": 0.00266,
+      "significant_p05": true
+    },
+    "O-LoRA": {
+      "diff_sfm_minus_other": 66.54,
+      "paired_t": 17.488,
+      "p_value_two_sided": 0.00325,
+      "significant_p05": true
+    },
+    "FourierFT-Seq": {
+      "diff_sfm_minus_other": 67.05,
+      "paired_t": 21.187,
+      "p_value_two_sided": 0.00222,
+      "significant_p05": true
+    },
+    "LoRA-Bank + Raw-Subspace": {
+      "diff_sfm_minus_other": 2.11,
+      "paired_t": 3.12,
+      "p_value_two_sided": 0.08921,
+      "significant_p05": false
+    },
+    "Spatial-RandMask + Raw-Subspace": {
+      "diff_sfm_minus_other": 0.36,
+      "paired_t": 0.749,
+      "p_value_two_sided": 0.5319,
+      "significant_p05": false
+    },
+    "SFM-PEFT + PPCA-Mahalanobis": {
+      "diff_sfm_minus_other": 0.55,
+      "paired_t": 3.638,
+      "p_value_two_sided": 0.06794,
+      "significant_p05": false
+    },
+    "SFM-PEFT + Pooled-Mahalanobis": {
+      "diff_sfm_minus_other": -1.04,
+      "paired_t": -7.211,
+      "p_value_two_sided": 0.01869,
+      "significant_p05": true
+    },
+    "SFM-PEFT + Oracle-TaskID": {
+      "diff_sfm_minus_other": -1.63,
+      "paired_t": -6.421,
+      "p_value_two_sided": 0.02341,
+      "significant_p05": true
+    }
+  }
+}

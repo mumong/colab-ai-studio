@@ -1,0 +1,350 @@
+{
+  "benchmark": "bench1_systems_scaling",
+  "gpu": "Tesla T4",
+  "dtype": "torch.float16",
+  "unit_tests": {
+    "d896": {
+      "d_tested": 896,
+      "k_tested": 1792,
+      "dct1d_max_abs_err": 1.43e-06,
+      "idct1d_max_abs_err": 1.43e-06,
+      "roundtrip_max_abs_err": 1.67e-06,
+      "matrix_free_vs_dense_fwd_max_err": 1.55e-06,
+      "matrix_free_vs_dense_grad_x_max_err": 1.67e-06,
+      "matrix_free_vs_dense_grad_c_max_err": 0.00023651,
+      "matrix_free_vs_dense_grad_c_rel_err": 5e-07,
+      "mixed_batch_decode_L1_max_err": 4.8e-07,
+      "mixed_batch_prefill_L16_max_err": 0.0
+    },
+    "d1536": {
+      "d_tested": 1536,
+      "k_tested": 3072,
+      "dct1d_max_abs_err": 2.38e-06,
+      "idct1d_max_abs_err": 2.62e-06,
+      "roundtrip_max_abs_err": 1.67e-06,
+      "matrix_free_vs_dense_fwd_max_err": 2.38e-06,
+      "matrix_free_vs_dense_grad_x_max_err": 1.92e-06,
+      "matrix_free_vs_dense_grad_c_max_err": 0.00035095,
+      "matrix_free_vs_dense_grad_c_rel_err": 6.9e-07,
+      "mixed_batch_decode_L1_max_err": 4.8e-07,
+      "mixed_batch_prefill_L16_max_err": 0.0
+    }
+  },
+  "scaling_by_dim": {
+    "896": {
+      "d": 896,
+      "k": 1792,
+      "dense_matrix_fp32_mb": 3.06,
+      "adapter_params_per_task_kb": 7.0,
+      "train_homo_B16_L128": {
+        "Matrix-Free SFM-PEFT (CSR+DCT)": {
+          "status": "OK",
+          "latency_ms": 10.792,
+          "peak_extra_vram_mb": 59.49
+        },
+        "Spatial-RandMask (CSR)": {
+          "status": "OK",
+          "latency_ms": 2.83,
+          "peak_extra_vram_mb": 28.0
+        },
+        "LoRA (r=1)": {
+          "status": "OK",
+          "latency_ms": 1.519,
+          "peak_extra_vram_mb": 24.46
+        },
+        "Materialized-FourierFT (U^T S U)": {
+          "status": "OK",
+          "latency_ms": 3.407,
+          "peak_extra_vram_mb": 10.06,
+          "persistent_U_vram_mb": 3.06
+        }
+      },
+      "infer_mixed_decode_B32_L1_8tasks": {
+        "Matrix-Free SFM-PEFT (Mixed-Batch)": {
+          "status": "OK",
+          "latency_ms": 0.878,
+          "peak_extra_vram_mb": 2.46
+        },
+        "Fair Batched-Einsum LoRA-Bank (r=1)": {
+          "status": "OK",
+          "latency_ms": 0.246,
+          "peak_extra_vram_mb": 0.22
+        },
+        "Materialized-FourierFT (8-Task Loop)": {
+          "status": "OK",
+          "latency_ms": 12.188,
+          "peak_extra_vram_mb": 10.12
+        }
+      },
+      "infer_mixed_prefill_B16_L128_8tasks": {
+        "Matrix-Free SFM-PEFT (Mixed-Batch)": {
+          "status": "OK",
+          "latency_ms": 5.055,
+          "peak_extra_vram_mb": 57.75
+        },
+        "Fair Batched-Einsum LoRA-Bank (r=1)": {
+          "status": "OK",
+          "latency_ms": 0.256,
+          "peak_extra_vram_mb": 7.06
+        },
+        "Materialized-FourierFT (8-Task Loop)": {
+          "status": "OK",
+          "latency_ms": 11.331,
+          "peak_extra_vram_mb": 13.56
+        }
+      }
+    },
+    "2048": {
+      "d": 2048,
+      "k": 4096,
+      "dense_matrix_fp32_mb": 16.0,
+      "adapter_params_per_task_kb": 16.0,
+      "train_homo_B16_L128": {
+        "Matrix-Free SFM-PEFT (CSR+DCT)": {
+          "status": "OK",
+          "latency_ms": 18.098,
+          "peak_extra_vram_mb": 135.98
+        },
+        "Spatial-RandMask (CSR)": {
+          "status": "OK",
+          "latency_ms": 5.647,
+          "peak_extra_vram_mb": 64.0
+        },
+        "LoRA (r=1)": {
+          "status": "OK",
+          "latency_ms": 1.568,
+          "peak_extra_vram_mb": 43.89
+        },
+        "Materialized-FourierFT (U^T S U)": {
+          "status": "OK",
+          "latency_ms": 17.789,
+          "peak_extra_vram_mb": 39.99,
+          "persistent_U_vram_mb": 16.0
+        }
+      },
+      "infer_mixed_decode_B32_L1_8tasks": {
+        "Matrix-Free SFM-PEFT (Mixed-Batch)": {
+          "status": "OK",
+          "latency_ms": 0.885,
+          "peak_extra_vram_mb": 5.63
+        },
+        "Fair Batched-Einsum LoRA-Bank (r=1)": {
+          "status": "OK",
+          "latency_ms": 0.269,
+          "peak_extra_vram_mb": 0.5
+        },
+        "Materialized-FourierFT (8-Task Loop)": {
+          "status": "OK",
+          "latency_ms": 58.86,
+          "peak_extra_vram_mb": 48.14
+        }
+      },
+      "infer_mixed_prefill_B16_L128_8tasks": {
+        "Matrix-Free SFM-PEFT (Mixed-Batch)": {
+          "status": "OK",
+          "latency_ms": 5.92,
+          "peak_extra_vram_mb": 132.69
+        },
+        "Fair Batched-Einsum LoRA-Bank (r=1)": {
+          "status": "OK",
+          "latency_ms": 0.291,
+          "peak_extra_vram_mb": 16.13
+        },
+        "Materialized-FourierFT (8-Task Loop)": {
+          "status": "OK",
+          "latency_ms": 59.37,
+          "peak_extra_vram_mb": 57.0
+        }
+      }
+    },
+    "4096": {
+      "d": 4096,
+      "k": 8192,
+      "dense_matrix_fp32_mb": 64.0,
+      "adapter_params_per_task_kb": 32.0,
+      "train_homo_B16_L128": {
+        "Matrix-Free SFM-PEFT (CSR+DCT)": {
+          "status": "OK",
+          "latency_ms": 37.501,
+          "peak_extra_vram_mb": 271.97
+        },
+        "Spatial-RandMask (CSR)": {
+          "status": "OK",
+          "latency_ms": 12.319,
+          "peak_extra_vram_mb": 128.0
+        },
+        "LoRA (r=1)": {
+          "status": "OK",
+          "latency_ms": 1.58,
+          "peak_extra_vram_mb": 67.78
+        },
+        "Materialized-FourierFT (U^T S U)": {
+          "status": "OK",
+          "latency_ms": 126.329,
+          "peak_extra_vram_mb": 175.97,
+          "persistent_U_vram_mb": 64.0
+        }
+      },
+      "infer_mixed_decode_B32_L1_8tasks": {
+        "Matrix-Free SFM-PEFT (Mixed-Batch)": {
+          "status": "OK",
+          "latency_ms": 0.848,
+          "peak_extra_vram_mb": 11.94
+        },
+        "Fair Batched-Einsum LoRA-Bank (r=1)": {
+          "status": "OK",
+          "latency_ms": 0.255,
+          "peak_extra_vram_mb": 1.0
+        },
+        "Materialized-FourierFT (8-Task Loop)": {
+          "status": "OK",
+          "latency_ms": 465.82,
+          "peak_extra_vram_mb": 192.28
+        }
+      },
+      "infer_mixed_prefill_B16_L128_8tasks": {
+        "Matrix-Free SFM-PEFT (Mixed-Batch)": {
+          "status": "OK",
+          "latency_ms": 9.69,
+          "peak_extra_vram_mb": 264.0
+        },
+        "Fair Batched-Einsum LoRA-Bank (r=1)": {
+          "status": "OK",
+          "latency_ms": 0.357,
+          "peak_extra_vram_mb": 32.25
+        },
+        "Materialized-FourierFT (8-Task Loop)": {
+          "status": "OK",
+          "latency_ms": 474.893,
+          "peak_extra_vram_mb": 210.69
+        }
+      }
+    },
+    "8192": {
+      "d": 8192,
+      "k": 16384,
+      "dense_matrix_fp32_mb": 256.0,
+      "adapter_params_per_task_kb": 64.0,
+      "train_homo_B16_L128": {
+        "Matrix-Free SFM-PEFT (CSR+DCT)": {
+          "status": "OK",
+          "latency_ms": 73.72,
+          "peak_extra_vram_mb": 543.94
+        },
+        "Spatial-RandMask (CSR)": {
+          "status": "OK",
+          "latency_ms": 29.033,
+          "peak_extra_vram_mb": 256.01
+        },
+        "LoRA (r=1)": {
+          "status": "OK",
+          "latency_ms": 3.032,
+          "peak_extra_vram_mb": 115.55
+        },
+        "Materialized-FourierFT (U^T S U)": {
+          "status": "OK",
+          "latency_ms": 1046.717,
+          "peak_extra_vram_mb": 735.94,
+          "persistent_U_vram_mb": 256.0
+        }
+      },
+      "infer_mixed_decode_B32_L1_8tasks": {
+        "Matrix-Free SFM-PEFT (Mixed-Batch)": {
+          "status": "OK",
+          "latency_ms": 0.966,
+          "peak_extra_vram_mb": 23.31
+        },
+        "Fair Batched-Einsum LoRA-Bank (r=1)": {
+          "status": "OK",
+          "latency_ms": 0.249,
+          "peak_extra_vram_mb": 2.0
+        },
+        "Materialized-FourierFT (8-Task Loop)": {
+          "status": "OK",
+          "latency_ms": 4055.678,
+          "peak_extra_vram_mb": 768.56
+        }
+      },
+      "infer_mixed_prefill_B16_L128_8tasks": {
+        "Matrix-Free SFM-PEFT (Mixed-Batch)": {
+          "status": "OK",
+          "latency_ms": 22.493,
+          "peak_extra_vram_mb": 528.0
+        },
+        "Fair Batched-Einsum LoRA-Bank (r=1)": {
+          "status": "OK",
+          "latency_ms": 0.704,
+          "peak_extra_vram_mb": 64.5
+        },
+        "Materialized-FourierFT (8-Task Loop)": {
+          "status": "OK",
+          "latency_ms": 4253.119,
+          "peak_extra_vram_mb": 804.0
+        }
+      }
+    },
+    "12288": {
+      "d": 12288,
+      "k": 24576,
+      "dense_matrix_fp32_mb": 576.0,
+      "adapter_params_per_task_kb": 96.0,
+      "train_homo_B16_L128": {
+        "Matrix-Free SFM-PEFT (CSR+DCT)": {
+          "status": "OK",
+          "latency_ms": 126.841,
+          "peak_extra_vram_mb": 911.91
+        },
+        "Spatial-RandMask (CSR)": {
+          "status": "OK",
+          "latency_ms": 48.959,
+          "peak_extra_vram_mb": 384.01
+        },
+        "LoRA (r=1)": {
+          "status": "OK",
+          "latency_ms": 4.456,
+          "peak_extra_vram_mb": 167.33
+        },
+        "Materialized-FourierFT (U^T S U)": {
+          "status": "OK",
+          "latency_ms": 3727.924,
+          "peak_extra_vram_mb": 1679.91,
+          "persistent_U_vram_mb": 576.0
+        }
+      },
+      "infer_mixed_decode_B32_L1_8tasks": {
+        "Matrix-Free SFM-PEFT (Mixed-Batch)": {
+          "status": "OK",
+          "latency_ms": 0.987,
+          "peak_extra_vram_mb": 35.38
+        },
+        "Fair Batched-Einsum LoRA-Bank (r=1)": {
+          "status": "OK",
+          "latency_ms": 0.275,
+          "peak_extra_vram_mb": 3.0
+        },
+        "Materialized-FourierFT (8-Task Loop)": {
+          "status": "OK",
+          "latency_ms": 13659.345,
+          "peak_extra_vram_mb": 1728.84
+        }
+      },
+      "infer_mixed_prefill_B16_L128_8tasks": {
+        "Matrix-Free SFM-PEFT (Mixed-Batch)": {
+          "status": "OK",
+          "latency_ms": 40.815,
+          "peak_extra_vram_mb": 888.0
+        },
+        "Fair Batched-Einsum LoRA-Bank (r=1)": {
+          "status": "OK",
+          "latency_ms": 1.051,
+          "peak_extra_vram_mb": 96.75
+        },
+        "Materialized-FourierFT (8-Task Loop)": {
+          "status": "OK",
+          "latency_ms": 14005.26,
+          "peak_extra_vram_mb": 1782.0
+        }
+      }
+    }
+  }
+}

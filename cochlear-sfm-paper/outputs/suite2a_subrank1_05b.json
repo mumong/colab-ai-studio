@@ -1,0 +1,1506 @@
+{
+  "backbone": "Qwen/Qwen2.5-0.5B",
+  "official_splits": true,
+  "n_orders": 5,
+  "orders": [
+    [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    [
+      4,
+      2,
+      0,
+      3,
+      1
+    ],
+    [
+      2,
+      4,
+      1,
+      0,
+      3
+    ],
+    [
+      3,
+      1,
+      4,
+      0,
+      2
+    ],
+    [
+      1,
+      3,
+      2,
+      4,
+      0
+    ]
+  ],
+  "unit_tests": {
+    "h16_cache_diff": 0.0
+  },
+  "router_accs": {
+    "Raw-Subspace": {
+      "mean": 97.12,
+      "std": 0.0
+    },
+    "LI-Subspace": {
+      "mean": 96.42,
+      "std": 0.49
+    },
+    "Pooled-Mahalanobis": {
+      "mean": 99.2,
+      "std": 0.0
+    }
+  },
+  "t0_4pt_tuning": {
+    "CT-SFM": {
+      "lr": 0.01,
+      "alpha": 10.0,
+      "t0_calib_acc": 86.5
+    },
+    "DCT-Random": {
+      "lr": 0.01,
+      "alpha": 10.0,
+      "t0_calib_acc": 86.5
+    },
+    "Spatial-Probed": {
+      "lr": 0.01,
+      "alpha": 10.0,
+      "t0_calib_acc": 88.0
+    },
+    "Spatial-RandMask": {
+      "lr": 0.01,
+      "alpha": 10.0,
+      "t0_calib_acc": 88.5
+    },
+    "CR-SFM": {
+      "lr": 0.003,
+      "alpha": 10.0,
+      "t0_calib_acc": 86.0
+    },
+    "VeRA-Bank": {
+      "lr": 0.01,
+      "alpha": 10.0,
+      "t0_calib_acc": 88.5
+    },
+    "LoRA-XS-Bank": {
+      "lr": 0.1,
+      "alpha": 10.0,
+      "t0_calib_acc": 86.5
+    },
+    "Layer-Sparse-LoRA": {
+      "lr": 0.01,
+      "alpha": 16.0,
+      "t0_calib_acc": 88.0
+    },
+    "LoRA-Bank": {
+      "lr": 0.003,
+      "alpha": 16.0,
+      "t0_calib_acc": 87.0
+    },
+    "CT-SFM+Symp": {
+      "lr": 0.01,
+      "alpha": 10.0,
+      "t0_calib_acc": 86.5
+    },
+    "CT-SFM-cap0": {
+      "lr": 0.01,
+      "alpha": 10.0,
+      "t0_calib_acc": 86.5
+    },
+    "CT-SFM-cap2": {
+      "lr": 0.01,
+      "alpha": 10.0,
+      "t0_calib_acc": 86.5
+    },
+    "Random-Block-DCT": {
+      "lr": 0.003,
+      "alpha": 10.0,
+      "t0_calib_acc": 86.0
+    }
+  },
+  "param_ledger": {
+    "CT-SFM@k64": {
+      "trainable_adapter_params": 5120,
+      "frozen_basis_params": 0,
+      "router_li_params": 72581
+    },
+    "CT-SFM+Symp@k64": {
+      "trainable_adapter_params": 5280,
+      "frozen_basis_params": 0,
+      "router_li_params": 72581
+    },
+    "DCT-Random@k64": {
+      "trainable_adapter_params": 5120,
+      "frozen_basis_params": 0,
+      "router_li_params": 72581
+    },
+    "Spatial-Probed@k64": {
+      "trainable_adapter_params": 5120,
+      "frozen_basis_params": 0,
+      "router_li_params": 72581
+    },
+    "Spatial-RandMask@k64": {
+      "trainable_adapter_params": 5120,
+      "frozen_basis_params": 0,
+      "router_li_params": 72581
+    },
+    "VeRA-Bank@k64": {
+      "trainable_adapter_params": 5120,
+      "frozen_basis_params": 114688,
+      "router_li_params": 72581
+    },
+    "LoRA-XS-Bank@k64": {
+      "trainable_adapter_params": 5120,
+      "frozen_basis_params": 229376,
+      "router_li_params": 72581
+    },
+    "Layer-Sparse-LoRA@k64": {
+      "trainable_adapter_params": 8960,
+      "frozen_basis_params": 0,
+      "router_li_params": 72581
+    },
+    "CT-SFM@k256": {
+      "trainable_adapter_params": 20480,
+      "frozen_basis_params": 0,
+      "router_li_params": 72581
+    },
+    "CT-SFM+Symp@k256": {
+      "trainable_adapter_params": 20640,
+      "frozen_basis_params": 0,
+      "router_li_params": 72581
+    },
+    "DCT-Random@k256": {
+      "trainable_adapter_params": 20480,
+      "frozen_basis_params": 0,
+      "router_li_params": 72581
+    },
+    "Spatial-Probed@k256": {
+      "trainable_adapter_params": 20480,
+      "frozen_basis_params": 0,
+      "router_li_params": 72581
+    },
+    "Spatial-RandMask@k256": {
+      "trainable_adapter_params": 20480,
+      "frozen_basis_params": 0,
+      "router_li_params": 72581
+    },
+    "VeRA-Bank@k256": {
+      "trainable_adapter_params": 20480,
+      "frozen_basis_params": 458752,
+      "router_li_params": 72581
+    },
+    "LoRA-XS-Bank@k256": {
+      "trainable_adapter_params": 20480,
+      "frozen_basis_params": 458752,
+      "router_li_params": 72581
+    },
+    "Layer-Sparse-LoRA@k256": {
+      "trainable_adapter_params": 26880,
+      "frozen_basis_params": 0,
+      "router_li_params": 72581
+    },
+    "CT-SFM@k1024": {
+      "trainable_adapter_params": 81920,
+      "frozen_basis_params": 0,
+      "router_li_params": 72581
+    },
+    "CT-SFM+Symp@k1024": {
+      "trainable_adapter_params": 82080,
+      "frozen_basis_params": 0,
+      "router_li_params": 72581
+    },
+    "DCT-Random@k1024": {
+      "trainable_adapter_params": 81920,
+      "frozen_basis_params": 0,
+      "router_li_params": 72581
+    },
+    "Spatial-Probed@k1024": {
+      "trainable_adapter_params": 81920,
+      "frozen_basis_params": 0,
+      "router_li_params": 72581
+    },
+    "Spatial-RandMask@k1024": {
+      "trainable_adapter_params": 81920,
+      "frozen_basis_params": 0,
+      "router_li_params": 72581
+    },
+    "VeRA-Bank@k1024": {
+      "trainable_adapter_params": 81920,
+      "frozen_basis_params": 1835008,
+      "router_li_params": 72581
+    },
+    "LoRA-XS-Bank@k1024": {
+      "trainable_adapter_params": 81920,
+      "frozen_basis_params": 917504,
+      "router_li_params": 72581
+    },
+    "Layer-Sparse-LoRA@k1024": {
+      "trainable_adapter_params": 89600,
+      "frozen_basis_params": 0,
+      "router_li_params": 72581
+    },
+    "CT-SFM@k1792": {
+      "trainable_adapter_params": 143360,
+      "frozen_basis_params": 0,
+      "router_li_params": 72581
+    },
+    "CT-SFM+Symp@k1792": {
+      "trainable_adapter_params": 143520,
+      "frozen_basis_params": 0,
+      "router_li_params": 72581
+    },
+    "DCT-Random@k1792": {
+      "trainable_adapter_params": 143360,
+      "frozen_basis_params": 0,
+      "router_li_params": 72581
+    },
+    "Spatial-Probed@k1792": {
+      "trainable_adapter_params": 143360,
+      "frozen_basis_params": 0,
+      "router_li_params": 72581
+    },
+    "Spatial-RandMask@k1792": {
+      "trainable_adapter_params": 143360,
+      "frozen_basis_params": 0,
+      "router_li_params": 72581
+    },
+    "VeRA-Bank@k1792": {
+      "trainable_adapter_params": 143360,
+      "frozen_basis_params": 3211264,
+      "router_li_params": 72581
+    },
+    "LoRA-Bank@k1792": {
+      "trainable_adapter_params": 143360,
+      "frozen_basis_params": 0,
+      "router_li_params": 72581
+    }
+  },
+  "budget_sweep": {
+    "64": {
+      "methods": {
+        "CT-SFM": {
+          "ACC_LI_mean": 74.87,
+          "ACC_LI_std": 0.31,
+          "ACC_Raw_mean": 75.32,
+          "ACC_Oracle_mean": 77.52,
+          "ACC_Oracle_std": 0.13,
+          "per_order_LI": [
+            74.79,
+            75.03,
+            74.43,
+            74.83,
+            75.27
+          ],
+          "per_order_Oracle": [
+            77.43,
+            77.55,
+            77.67,
+            77.59,
+            77.35
+          ],
+          "train_ms_per_step": 218.61,
+          "sample_per_task_LI": [
+            85.6,
+            97.8,
+            82.2,
+            75.4,
+            35.34
+          ]
+        },
+        "CT-SFM+Symp": {
+          "ACC_LI_mean": 75.04,
+          "ACC_LI_std": 0.37,
+          "ACC_Raw_mean": 75.51,
+          "ACC_Oracle_mean": 77.68,
+          "ACC_Oracle_std": 0.48,
+          "per_order_LI": [
+            74.79,
+            75.27,
+            74.63,
+            75.55,
+            74.95
+          ],
+          "per_order_Oracle": [
+            77.43,
+            77.79,
+            77.83,
+            78.31,
+            77.03
+          ],
+          "train_ms_per_step": 224.16,
+          "sample_per_task_LI": [
+            85.8,
+            97.8,
+            82.0,
+            75.2,
+            33.94
+          ]
+        },
+        "DCT-Random": {
+          "ACC_LI_mean": 72.13,
+          "ACC_LI_std": 0.43,
+          "ACC_Raw_mean": 72.48,
+          "ACC_Oracle_mean": 74.46,
+          "ACC_Oracle_std": 0.4,
+          "per_order_LI": [
+            72.59,
+            72.19,
+            71.87,
+            71.54,
+            72.47
+          ],
+          "per_order_Oracle": [
+            74.83,
+            74.27,
+            74.91,
+            73.95,
+            74.35
+          ],
+          "train_ms_per_step": 219.06,
+          "sample_per_task_LI": [
+            85.4,
+            97.6,
+            81.2,
+            61.8,
+            36.35
+          ]
+        },
+        "Spatial-Probed": {
+          "ACC_LI_mean": 73.25,
+          "ACC_LI_std": 0.54,
+          "ACC_Raw_mean": 73.66,
+          "ACC_Oracle_mean": 75.79,
+          "ACC_Oracle_std": 0.28,
+          "per_order_LI": [
+            73.03,
+            73.59,
+            72.75,
+            72.87,
+            74.03
+          ],
+          "per_order_Oracle": [
+            75.47,
+            75.99,
+            75.91,
+            75.51,
+            76.07
+          ],
+          "train_ms_per_step": 155.27,
+          "sample_per_task_LI": [
+            84.6,
+            98.2,
+            83.2,
+            67.0,
+            37.15
+          ]
+        },
+        "Spatial-RandMask": {
+          "ACC_LI_mean": 69.25,
+          "ACC_LI_std": 0.5,
+          "ACC_Raw_mean": 69.55,
+          "ACC_Oracle_mean": 71.42,
+          "ACC_Oracle_std": 0.72,
+          "per_order_LI": [
+            69.35,
+            68.63,
+            69.23,
+            69.99,
+            69.03
+          ],
+          "per_order_Oracle": [
+            71.51,
+            70.55,
+            71.99,
+            72.23,
+            70.83
+          ],
+          "train_ms_per_step": 155.98,
+          "sample_per_task_LI": [
+            83.0,
+            97.2,
+            75.6,
+            55.8,
+            33.53
+          ]
+        },
+        "VeRA-Bank": {
+          "ACC_LI_mean": 72.59,
+          "ACC_LI_std": 0.78,
+          "ACC_Raw_mean": 73.05,
+          "ACC_Oracle_mean": 75.06,
+          "ACC_Oracle_std": 0.68,
+          "per_order_LI": [
+            72.78,
+            71.9,
+            71.67,
+            73.19,
+            73.43
+          ],
+          "per_order_Oracle": [
+            75.27,
+            74.11,
+            74.71,
+            75.91,
+            75.31
+          ],
+          "train_ms_per_step": 150.2,
+          "sample_per_task_LI": [
+            85.2,
+            97.6,
+            81.6,
+            67.6,
+            35.14
+          ]
+        },
+        "LoRA-XS-Bank": {
+          "ACC_LI_mean": 67.18,
+          "ACC_LI_std": 1.07,
+          "ACC_Raw_mean": 67.48,
+          "ACC_Oracle_mean": 69.41,
+          "ACC_Oracle_std": 0.89,
+          "per_order_LI": [
+            66.66,
+            67.51,
+            66.11,
+            66.75,
+            68.87
+          ],
+          "per_order_Oracle": [
+            68.7,
+            69.63,
+            69.03,
+            68.83,
+            70.87
+          ],
+          "train_ms_per_step": 150.23,
+          "sample_per_task_LI": [
+            82.0,
+            97.6,
+            75.0,
+            55.2,
+            34.54
+          ]
+        },
+        "Layer-Sparse-LoRA": {
+          "ACC_LI_mean": 59.05,
+          "ACC_LI_std": 1.84,
+          "ACC_Raw_mean": 59.27,
+          "ACC_Oracle_mean": 60.93,
+          "ACC_Oracle_std": 1.9,
+          "per_order_LI": [
+            58.83,
+            56.31,
+            58.99,
+            61.39,
+            59.75
+          ],
+          "per_order_Oracle": [
+            61.15,
+            58.27,
+            60.71,
+            63.63,
+            60.91
+          ],
+          "train_ms_per_step": 75.32,
+          "sample_per_task_LI": [
+            83.4,
+            93.0,
+            49.4,
+            39.4,
+            33.53
+          ]
+        }
+      },
+      "paired_ttests_vs_CT_SFM_LI": {
+        "CT-SFM+Symp": {
+          "diff": -0.17,
+          "t": -0.989,
+          "p": 0.37871,
+          "sig_p05": false
+        },
+        "DCT-Random": {
+          "diff": 2.74,
+          "t": 15.305,
+          "p": 0.00011,
+          "sig_p05": true
+        },
+        "Spatial-Probed": {
+          "diff": 1.62,
+          "t": 12.866,
+          "p": 0.00021,
+          "sig_p05": true
+        },
+        "Spatial-RandMask": {
+          "diff": 5.62,
+          "t": 18.695,
+          "p": 5e-05,
+          "sig_p05": true
+        },
+        "VeRA-Bank": {
+          "diff": 2.28,
+          "t": 7.975,
+          "p": 0.00134,
+          "sig_p05": true
+        },
+        "LoRA-XS-Bank": {
+          "diff": 7.69,
+          "t": 22.036,
+          "p": 3e-05,
+          "sig_p05": true
+        },
+        "Layer-Sparse-LoRA": {
+          "diff": 15.82,
+          "t": 18.686,
+          "p": 5e-05,
+          "sig_p05": true
+        }
+      }
+    },
+    "256": {
+      "methods": {
+        "CT-SFM": {
+          "ACC_LI_mean": 77.06,
+          "ACC_LI_std": 0.64,
+          "ACC_Raw_mean": 77.5,
+          "ACC_Oracle_mean": 79.59,
+          "ACC_Oracle_std": 0.35,
+          "per_order_LI": [
+            77.03,
+            77.79,
+            76.43,
+            76.43,
+            77.63
+          ],
+          "per_order_Oracle": [
+            79.51,
+            80.07,
+            79.55,
+            79.11,
+            79.71
+          ],
+          "train_ms_per_step": 224.53,
+          "sample_per_task_LI": [
+            87.2,
+            98.2,
+            83.0,
+            81.0,
+            38.76
+          ]
+        },
+        "CT-SFM+Symp": {
+          "ACC_LI_mean": 77.15,
+          "ACC_LI_std": 0.8,
+          "ACC_Raw_mean": 77.58,
+          "ACC_Oracle_mean": 79.69,
+          "ACC_Oracle_std": 0.43,
+          "per_order_LI": [
+            77.55,
+            77.91,
+            75.99,
+            76.67,
+            77.63
+          ],
+          "per_order_Oracle": [
+            80.03,
+            80.19,
+            79.15,
+            79.43,
+            79.67
+          ],
+          "train_ms_per_step": 237.16,
+          "sample_per_task_LI": [
+            87.2,
+            98.2,
+            82.4,
+            81.6,
+            38.76
+          ]
+        },
+        "DCT-Random": {
+          "ACC_LI_mean": 75.33,
+          "ACC_LI_std": 0.6,
+          "ACC_Raw_mean": 75.72,
+          "ACC_Oracle_mean": 77.82,
+          "ACC_Oracle_std": 0.36,
+          "per_order_LI": [
+            75.51,
+            75.99,
+            74.47,
+            74.99,
+            75.67
+          ],
+          "per_order_Oracle": [
+            78.03,
+            78.35,
+            77.63,
+            77.59,
+            77.51
+          ],
+          "train_ms_per_step": 225.01,
+          "sample_per_task_LI": [
+            86.8,
+            97.6,
+            82.4,
+            75.4,
+            36.14
+          ]
+        },
+        "Spatial-Probed": {
+          "ACC_LI_mean": 76.98,
+          "ACC_LI_std": 0.95,
+          "ACC_Raw_mean": 77.38,
+          "ACC_Oracle_mean": 79.53,
+          "ACC_Oracle_std": 0.85,
+          "per_order_LI": [
+            77.59,
+            77.19,
+            75.43,
+            77.87,
+            76.83
+          ],
+          "per_order_Oracle": [
+            80.15,
+            79.47,
+            78.75,
+            80.6,
+            78.67
+          ],
+          "train_ms_per_step": 159.17,
+          "sample_per_task_LI": [
+            86.2,
+            97.4,
+            84.2,
+            81.2,
+            35.14
+          ]
+        },
+        "Spatial-RandMask": {
+          "ACC_LI_mean": 74.53,
+          "ACC_LI_std": 0.32,
+          "ACC_Raw_mean": 74.93,
+          "ACC_Oracle_mean": 77.01,
+          "ACC_Oracle_std": 0.63,
+          "per_order_LI": [
+            74.19,
+            74.75,
+            74.87,
+            74.67,
+            74.19
+          ],
+          "per_order_Oracle": [
+            76.67,
+            77.11,
+            77.87,
+            77.23,
+            76.19
+          ],
+          "train_ms_per_step": 159.6,
+          "sample_per_task_LI": [
+            85.2,
+            98.0,
+            80.4,
+            73.2,
+            34.14
+          ]
+        },
+        "VeRA-Bank": {
+          "ACC_LI_mean": 76.56,
+          "ACC_LI_std": 1.07,
+          "ACC_Raw_mean": 77.0,
+          "ACC_Oracle_mean": 79.14,
+          "ACC_Oracle_std": 0.56,
+          "per_order_LI": [
+            76.63,
+            76.75,
+            74.99,
+            76.43,
+            77.99
+          ],
+          "per_order_Oracle": [
+            79.23,
+            79.19,
+            78.31,
+            79.11,
+            79.87
+          ],
+          "train_ms_per_step": 153.08,
+          "sample_per_task_LI": [
+            88.2,
+            97.8,
+            85.0,
+            77.6,
+            41.37
+          ]
+        },
+        "LoRA-XS-Bank": {
+          "ACC_LI_mean": 72.92,
+          "ACC_LI_std": 0.84,
+          "ACC_Raw_mean": 73.29,
+          "ACC_Oracle_mean": 75.33,
+          "ACC_Oracle_std": 0.59,
+          "per_order_LI": [
+            73.11,
+            73.87,
+            71.62,
+            72.71,
+            73.31
+          ],
+          "per_order_Oracle": [
+            75.51,
+            76.11,
+            74.47,
+            75.31,
+            75.23
+          ],
+          "train_ms_per_step": 149.87,
+          "sample_per_task_LI": [
+            82.4,
+            98.2,
+            78.4,
+            72.8,
+            34.74
+          ]
+        },
+        "Layer-Sparse-LoRA": {
+          "ACC_LI_mean": 60.49,
+          "ACC_LI_std": 0.84,
+          "ACC_Raw_mean": 60.71,
+          "ACC_Oracle_mean": 62.33,
+          "ACC_Oracle_std": 1.22,
+          "per_order_LI": [
+            59.46,
+            60.39,
+            61.39,
+            61.27,
+            59.94
+          ],
+          "per_order_Oracle": [
+            61.51,
+            62.15,
+            63.95,
+            63.11,
+            60.91
+          ],
+          "train_ms_per_step": 85.74,
+          "sample_per_task_LI": [
+            78.6,
+            95.4,
+            49.2,
+            45.4,
+            31.12
+          ]
+        }
+      },
+      "paired_ttests_vs_CT_SFM_LI": {
+        "CT-SFM+Symp": {
+          "diff": -0.09,
+          "t": -0.558,
+          "p": 0.60655,
+          "sig_p05": false
+        },
+        "DCT-Random": {
+          "diff": 1.74,
+          "t": 15.89,
+          "p": 9e-05,
+          "sig_p05": true
+        },
+        "Spatial-Probed": {
+          "diff": 0.08,
+          "t": 0.171,
+          "p": 0.8722,
+          "sig_p05": false
+        },
+        "Spatial-RandMask": {
+          "diff": 2.53,
+          "t": 6.857,
+          "p": 0.00237,
+          "sig_p05": true
+        },
+        "VeRA-Bank": {
+          "diff": 0.5,
+          "t": 1.528,
+          "p": 0.20113,
+          "sig_p05": false
+        },
+        "LoRA-XS-Bank": {
+          "diff": 4.14,
+          "t": 21.305,
+          "p": 3e-05,
+          "sig_p05": true
+        },
+        "Layer-Sparse-LoRA": {
+          "diff": 16.57,
+          "t": 27.482,
+          "p": 1e-05,
+          "sig_p05": true
+        }
+      }
+    },
+    "1024": {
+      "methods": {
+        "CT-SFM": {
+          "ACC_LI_mean": 78.33,
+          "ACC_LI_std": 0.45,
+          "ACC_Raw_mean": 78.78,
+          "ACC_Oracle_mean": 80.91,
+          "ACC_Oracle_std": 0.19,
+          "per_order_LI": [
+            78.51,
+            78.67,
+            77.95,
+            77.75,
+            78.75
+          ],
+          "per_order_Oracle": [
+            80.99,
+            81.07,
+            81.08,
+            80.67,
+            80.75
+          ],
+          "train_ms_per_step": 245.09,
+          "sample_per_task_LI": [
+            87.2,
+            98.0,
+            82.4,
+            85.4,
+            40.76
+          ]
+        },
+        "CT-SFM+Symp": {
+          "ACC_LI_mean": 78.42,
+          "ACC_LI_std": 0.79,
+          "ACC_Raw_mean": 78.88,
+          "ACC_Oracle_mean": 81.01,
+          "ACC_Oracle_std": 0.39,
+          "per_order_LI": [
+            78.63,
+            78.67,
+            77.75,
+            77.55,
+            79.52
+          ],
+          "per_order_Oracle": [
+            81.15,
+            81.07,
+            80.83,
+            80.47,
+            81.52
+          ],
+          "train_ms_per_step": 285.04,
+          "sample_per_task_LI": [
+            87.0,
+            98.0,
+            82.4,
+            85.4,
+            44.78
+          ]
+        },
+        "DCT-Random": {
+          "ACC_LI_mean": 77.49,
+          "ACC_LI_std": 0.79,
+          "ACC_Raw_mean": 77.91,
+          "ACC_Oracle_mean": 80.05,
+          "ACC_Oracle_std": 0.65,
+          "per_order_LI": [
+            77.23,
+            78.03,
+            76.23,
+            78.19,
+            77.79
+          ],
+          "per_order_Oracle": [
+            79.63,
+            80.51,
+            79.43,
+            80.96,
+            79.71
+          ],
+          "train_ms_per_step": 243.57,
+          "sample_per_task_LI": [
+            87.4,
+            98.0,
+            82.2,
+            83.2,
+            38.15
+          ]
+        },
+        "Spatial-Probed": {
+          "ACC_LI_mean": 78.58,
+          "ACC_LI_std": 0.67,
+          "ACC_Raw_mean": 79.04,
+          "ACC_Oracle_mean": 81.26,
+          "ACC_Oracle_std": 0.57,
+          "per_order_LI": [
+            78.35,
+            79.27,
+            77.55,
+            78.96,
+            78.79
+          ],
+          "per_order_Oracle": [
+            80.92,
+            81.88,
+            80.88,
+            81.88,
+            80.75
+          ],
+          "train_ms_per_step": 178.24,
+          "sample_per_task_LI": [
+            86.6,
+            98.0,
+            84.4,
+            84.0,
+            40.96
+          ]
+        },
+        "Spatial-RandMask": {
+          "ACC_LI_mean": 77.25,
+          "ACC_LI_std": 0.83,
+          "ACC_Raw_mean": 77.65,
+          "ACC_Oracle_mean": 79.77,
+          "ACC_Oracle_std": 0.78,
+          "per_order_LI": [
+            78.23,
+            77.91,
+            76.15,
+            77.07,
+            76.87
+          ],
+          "per_order_Oracle": [
+            80.79,
+            80.07,
+            79.27,
+            79.95,
+            78.75
+          ],
+          "train_ms_per_step": 177.78,
+          "sample_per_task_LI": [
+            87.0,
+            97.8,
+            82.4,
+            80.6,
+            36.55
+          ]
+        },
+        "VeRA-Bank": {
+          "ACC_LI_mean": 78.71,
+          "ACC_LI_std": 0.69,
+          "ACC_Raw_mean": 79.06,
+          "ACC_Oracle_mean": 81.25,
+          "ACC_Oracle_std": 0.54,
+          "per_order_LI": [
+            78.67,
+            78.63,
+            77.63,
+            79.16,
+            79.44
+          ],
+          "per_order_Oracle": [
+            81.07,
+            80.99,
+            80.63,
+            82.04,
+            81.52
+          ],
+          "train_ms_per_step": 174.04,
+          "sample_per_task_LI": [
+            86.0,
+            97.8,
+            83.8,
+            85.8,
+            43.78
+          ]
+        },
+        "LoRA-XS-Bank": {
+          "ACC_LI_mean": 75.43,
+          "ACC_LI_std": 0.71,
+          "ACC_Raw_mean": 75.85,
+          "ACC_Oracle_mean": 77.93,
+          "ACC_Oracle_std": 0.39,
+          "per_order_LI": [
+            75.63,
+            75.43,
+            74.75,
+            74.83,
+            76.51
+          ],
+          "per_order_Oracle": [
+            78.03,
+            77.75,
+            77.83,
+            77.51,
+            78.55
+          ],
+          "train_ms_per_step": 154.05,
+          "sample_per_task_LI": [
+            85.6,
+            98.2,
+            80.2,
+            79.0,
+            39.56
+          ]
+        },
+        "Layer-Sparse-LoRA": {
+          "ACC_LI_mean": 46.68,
+          "ACC_LI_std": 6.27,
+          "ACC_Raw_mean": 46.95,
+          "ACC_Oracle_mean": 48.37,
+          "ACC_Oracle_std": 6.64,
+          "per_order_LI": [
+            49.74,
+            36.7,
+            53.62,
+            46.75,
+            46.59
+          ],
+          "per_order_Oracle": [
+            51.71,
+            38.15,
+            56.1,
+            48.51,
+            47.39
+          ],
+          "train_ms_per_step": 120.03,
+          "sample_per_task_LI": [
+            50.8,
+            67.2,
+            56.2,
+            26.2,
+            32.53
+          ]
+        }
+      },
+      "paired_ttests_vs_CT_SFM_LI": {
+        "CT-SFM+Symp": {
+          "diff": -0.1,
+          "t": -0.548,
+          "p": 0.61275,
+          "sig_p05": false
+        },
+        "DCT-Random": {
+          "diff": 0.83,
+          "t": 2.281,
+          "p": 0.08468,
+          "sig_p05": false
+        },
+        "Spatial-Probed": {
+          "diff": -0.26,
+          "t": -0.891,
+          "p": 0.42348,
+          "sig_p05": false
+        },
+        "Spatial-RandMask": {
+          "diff": 1.08,
+          "t": 3.365,
+          "p": 0.02819,
+          "sig_p05": true
+        },
+        "VeRA-Bank": {
+          "diff": -0.38,
+          "t": -1.242,
+          "p": 0.28204,
+          "sig_p05": false
+        },
+        "LoRA-XS-Bank": {
+          "diff": 2.9,
+          "t": 16.165,
+          "p": 9e-05,
+          "sig_p05": true
+        },
+        "Layer-Sparse-LoRA": {
+          "diff": 31.65,
+          "t": 10.885,
+          "p": 0.0004,
+          "sig_p05": true
+        }
+      }
+    },
+    "1792": {
+      "methods": {
+        "CT-SFM": {
+          "ACC_LI_mean": 78.97,
+          "ACC_LI_std": 0.52,
+          "ACC_Raw_mean": 79.41,
+          "ACC_Oracle_mean": 81.52,
+          "ACC_Oracle_std": 0.36,
+          "per_order_LI": [
+            79.31,
+            79.51,
+            78.47,
+            78.35,
+            79.19
+          ],
+          "per_order_Oracle": [
+            81.75,
+            81.92,
+            81.63,
+            81.23,
+            81.07
+          ],
+          "train_ms_per_step": 251.17,
+          "sample_per_task_LI": [
+            87.4,
+            98.0,
+            82.2,
+            89.2,
+            39.16
+          ]
+        },
+        "CT-SFM+Symp": {
+          "ACC_LI_mean": 79.14,
+          "ACC_LI_std": 0.79,
+          "ACC_Raw_mean": 79.61,
+          "ACC_Oracle_mean": 81.73,
+          "ACC_Oracle_std": 0.37,
+          "per_order_LI": [
+            79.27,
+            79.75,
+            78.39,
+            78.27,
+            80.03
+          ],
+          "per_order_Oracle": [
+            81.75,
+            82.16,
+            81.59,
+            81.19,
+            81.96
+          ],
+          "train_ms_per_step": 322.87,
+          "sample_per_task_LI": [
+            87.4,
+            98.0,
+            82.0,
+            89.4,
+            43.37
+          ]
+        },
+        "DCT-Random": {
+          "ACC_LI_mean": 77.94,
+          "ACC_LI_std": 0.93,
+          "ACC_Raw_mean": 78.38,
+          "ACC_Oracle_mean": 80.55,
+          "ACC_Oracle_std": 0.56,
+          "per_order_LI": [
+            77.63,
+            78.43,
+            76.71,
+            77.75,
+            79.19
+          ],
+          "per_order_Oracle": [
+            80.07,
+            80.87,
+            79.91,
+            80.63,
+            81.27
+          ],
+          "train_ms_per_step": 250.89,
+          "sample_per_task_LI": [
+            89.6,
+            98.0,
+            82.2,
+            87.8,
+            38.35
+          ]
+        },
+        "Spatial-Probed": {
+          "ACC_LI_mean": 78.97,
+          "ACC_LI_std": 0.77,
+          "ACC_Raw_mean": 79.42,
+          "ACC_Oracle_mean": 81.54,
+          "ACC_Oracle_std": 0.48,
+          "per_order_LI": [
+            78.99,
+            79.27,
+            77.71,
+            79.07,
+            79.79
+          ],
+          "per_order_Oracle": [
+            81.43,
+            81.8,
+            80.75,
+            81.92,
+            81.8
+          ],
+          "train_ms_per_step": 186.71,
+          "sample_per_task_LI": [
+            87.6,
+            98.2,
+            83.6,
+            87.4,
+            42.17
+          ]
+        },
+        "Spatial-RandMask": {
+          "ACC_LI_mean": 78.14,
+          "ACC_LI_std": 0.39,
+          "ACC_Raw_mean": 78.57,
+          "ACC_Oracle_mean": 80.66,
+          "ACC_Oracle_std": 0.35,
+          "per_order_LI": [
+            78.07,
+            77.87,
+            78.03,
+            77.91,
+            78.83
+          ],
+          "per_order_Oracle": [
+            80.55,
+            80.11,
+            81.03,
+            80.83,
+            80.79
+          ],
+          "train_ms_per_step": 185.48,
+          "sample_per_task_LI": [
+            88.0,
+            98.0,
+            84.0,
+            86.2,
+            37.95
+          ]
+        },
+        "VeRA-Bank": {
+          "ACC_LI_mean": 79.19,
+          "ACC_LI_std": 0.76,
+          "ACC_Raw_mean": 79.59,
+          "ACC_Oracle_mean": 81.79,
+          "ACC_Oracle_std": 0.76,
+          "per_order_LI": [
+            78.99,
+            79.15,
+            78.07,
+            80.04,
+            79.71
+          ],
+          "per_order_Oracle": [
+            81.56,
+            81.39,
+            81.11,
+            83.08,
+            81.8
+          ],
+          "train_ms_per_step": 186.49,
+          "sample_per_task_LI": [
+            88.8,
+            97.8,
+            83.4,
+            85.6,
+            42.97
+          ]
+        },
+        "LoRA-Bank": {
+          "ACC_LI_mean": 76.93,
+          "ACC_LI_std": 0.54,
+          "ACC_Raw_mean": 77.29,
+          "ACC_Oracle_mean": 79.46,
+          "ACC_Oracle_std": 0.55,
+          "per_order_LI": [
+            77.19,
+            77.31,
+            76.07,
+            77.35,
+            76.71
+          ],
+          "per_order_Oracle": [
+            79.75,
+            79.39,
+            79.51,
+            80.07,
+            78.59
+          ],
+          "train_ms_per_step": 147.3,
+          "sample_per_task_LI": [
+            85.4,
+            98.0,
+            83.4,
+            82.0,
+            34.74
+          ]
+        }
+      },
+      "paired_ttests_vs_CT_SFM_LI": {
+        "CT-SFM+Symp": {
+          "diff": -0.18,
+          "t": -0.997,
+          "p": 0.37501,
+          "sig_p05": false
+        },
+        "DCT-Random": {
+          "diff": 1.02,
+          "t": 3.085,
+          "p": 0.03675,
+          "sig_p05": true
+        },
+        "Spatial-Probed": {
+          "diff": 0.0,
+          "t": 0.0,
+          "p": 1.0,
+          "sig_p05": false
+        },
+        "Spatial-RandMask": {
+          "diff": 0.82,
+          "t": 3.173,
+          "p": 0.03377,
+          "sig_p05": true
+        },
+        "VeRA-Bank": {
+          "diff": -0.23,
+          "t": -0.56,
+          "p": 0.60566,
+          "sig_p05": false
+        },
+        "LoRA-Bank": {
+          "diff": 2.04,
+          "t": 7.611,
+          "p": 0.0016,
+          "sig_p05": true
+        }
+      }
+    }
+  },
+  "granularity_repulsion_ablation": {
+    "Random-Block-DCT (b=16)": {
+      "ACC_LI_mean": 68.95,
+      "ACC_LI_std": 0.48,
+      "ACC_Oracle_mean": 71.34,
+      "per_order_LI": [
+        69.43,
+        68.94,
+        68.47
+      ],
+      "theoretical_rank_bound": 16,
+      "empirical_mean_rank_cap_o0": 16
+    },
+    "CR-SFM (b=16, M=1)": {
+      "ACC_LI_mean": 70.86,
+      "ACC_LI_std": 0.57,
+      "ACC_Oracle_mean": 73.3,
+      "per_order_LI": [
+        70.63,
+        71.51,
+        70.43
+      ],
+      "theoretical_rank_bound": 16,
+      "empirical_mean_rank_cap_o0": 16
+    },
+    "CR-SFM (b=8, M=4)": {
+      "ACC_LI_mean": 69.63,
+      "ACC_LI_std": 0.42,
+      "ACC_Oracle_mean": 71.87,
+      "per_order_LI": [
+        69.59,
+        70.07,
+        69.23
+      ],
+      "theoretical_rank_bound": 32,
+      "empirical_mean_rank_cap_o0": 32
+    },
+    "CR-SFM (b=4, M=16)": {
+      "ACC_LI_mean": 68.44,
+      "ACC_LI_std": 0.88,
+      "ACC_Oracle_mean": 70.87,
+      "per_order_LI": [
+        68.91,
+        68.99,
+        67.42
+      ],
+      "theoretical_rank_bound": 64,
+      "empirical_mean_rank_cap_o0": 64
+    },
+    "CT-SFM (b=1, cap=0 Collapse)": {
+      "ACC_LI_mean": 74.48,
+      "ACC_LI_std": 0.7,
+      "ACC_Oracle_mean": 77.15,
+      "per_order_LI": [
+        74.55,
+        75.15,
+        73.75
+      ],
+      "theoretical_rank_bound": null,
+      "empirical_mean_rank_cap_o0": 28.4
+    },
+    "CT-SFM (b=1, cap=2)": {
+      "ACC_LI_mean": 76.2,
+      "ACC_LI_std": 0.78,
+      "ACC_Oracle_mean": 78.8,
+      "per_order_LI": [
+        76.55,
+        76.75,
+        75.31
+      ],
+      "theoretical_rank_bound": 128,
+      "empirical_mean_rank_cap_o0": 132.2
+    },
+    "CT-SFM (b=1, cap=1 Exact Rank=256)": {
+      "ACC_LI_mean": 77.08,
+      "ACC_LI_std": 0.68,
+      "ACC_Oracle_mean": 79.71,
+      "per_order_LI": [
+        77.03,
+        77.79,
+        76.43
+      ],
+      "theoretical_rank_bound": 256,
+      "empirical_mean_rank_cap_o0": 256.0
+    }
+  },
+  "classic_references": {
+    "RanPAC-Frozen": {
+      "ACC_mean": 74.67,
+      "ACC_std": 0.14,
+      "per_order": [
+        74.43,
+        74.71,
+        74.71,
+        74.75,
+        74.75
+      ],
+      "total_persistent_params": 20516864
+    },
+    "O-LoRA": {
+      "ACC_mean": 15.17,
+      "ACC_std": 4.74,
+      "BWT_mean": -78.3,
+      "per_order": [
+        7.47,
+        19.72,
+        14.12,
+        17.4,
+        17.16
+      ]
+    },
+    "Seq-LoRA": {
+      "ACC_mean": 15.83,
+      "ACC_std": 4.72,
+      "BWT_mean": -78.75,
+      "per_order": [
+        7.79,
+        19.76,
+        15.72,
+        17.72,
+        18.16
+      ]
+    },
+    "FourierFT-Seq": {
+      "ACC_mean": 13.9,
+      "ACC_std": 4.47,
+      "BWT_mean": -78.33,
+      "per_order": [
+        7.27,
+        19.8,
+        13.64,
+        13.84,
+        14.96
+      ]
+    }
+  }
+}

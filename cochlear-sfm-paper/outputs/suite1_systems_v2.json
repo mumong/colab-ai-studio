@@ -1,0 +1,737 @@
+{
+  "suite": "suite1_systems_v2_vs_fft2d",
+  "gpu": "Tesla T4",
+  "dtype": "torch.float16",
+  "unit_tests": {
+    "d896": {
+      "d_tested": 896,
+      "block_size": 16,
+      "n_blocks": 4,
+      "dct1d_max_abs_err": 1.43e-06,
+      "idct1d_irfft_max_abs_err": 1.19e-06,
+      "idct1d_odd513_max_abs_err": 1.31e-06,
+      "roundtrip_max_abs_err": 1.19e-06,
+      "dct2d_fft_baseline_err": 2.86e-06,
+      "fwd_max_abs_err": 6e-07,
+      "grad_x_max_abs_err": 4.8e-07,
+      "grad_c_max_abs_err": 0.00012207,
+      "grad_c_rel_err": 6e-07,
+      "sympathetic_max_abs_err": 5.6e-07,
+      "sympathetic_beta_grad_rel_err": 3.44e-06,
+      "probe_energy_rel_err": 3.1e-07,
+      "mixed_decode_L1_err": 0.0,
+      "mixed_prefill_L16_err": 0.0,
+      "adamw_wd01_frozen_drift": 0.0,
+      "haircell_exact_rank": 256,
+      "haircell_fwd_max_abs_err": 6e-07,
+      "haircell_grad_x_max_abs_err": 5.4e-07,
+      "haircell_grad_c_rel_err": 9e-07,
+      "haircell_sympathetic_max_abs_err": 6e-07,
+      "haircell_symp_beta_grad_rel_err": 1.55e-06,
+      "haircell_mixed_decode_L1_err": 0.0,
+      "haircell_mixed_prefill_L16_err": 0.0,
+      "haircell_adamw_wd01_frozen_drift": 0.0
+    },
+    "d1536": {
+      "d_tested": 1536,
+      "block_size": 16,
+      "n_blocks": 4,
+      "dct1d_max_abs_err": 2.38e-06,
+      "idct1d_irfft_max_abs_err": 2.03e-06,
+      "idct1d_odd513_max_abs_err": 1.31e-06,
+      "roundtrip_max_abs_err": 1.67e-06,
+      "dct2d_fft_baseline_err": 4.65e-06,
+      "fwd_max_abs_err": 6e-07,
+      "grad_x_max_abs_err": 6.7e-07,
+      "grad_c_max_abs_err": 0.00018311,
+      "grad_c_rel_err": 1.06e-06,
+      "sympathetic_max_abs_err": 5.4e-07,
+      "sympathetic_beta_grad_rel_err": 1.2e-07,
+      "probe_energy_rel_err": 4.5e-07,
+      "mixed_decode_L1_err": 0.0,
+      "mixed_prefill_L16_err": 0.0,
+      "adamw_wd01_frozen_drift": 0.0,
+      "haircell_exact_rank": 256,
+      "haircell_fwd_max_abs_err": 5.4e-07,
+      "haircell_grad_x_max_abs_err": 6e-07,
+      "haircell_grad_c_rel_err": 7.9e-07,
+      "haircell_sympathetic_max_abs_err": 6e-07,
+      "haircell_symp_beta_grad_rel_err": 3e-07,
+      "haircell_mixed_decode_L1_err": 0.0,
+      "haircell_mixed_prefill_L16_err": 0.0,
+      "haircell_adamw_wd01_frozen_drift": 0.0
+    }
+  },
+  "scaling_by_dim": {
+    "896": {
+      "d": 896,
+      "k_subrank1": 256,
+      "k_rank1": 1792,
+      "dense_dW_fp32_mb": 3.06,
+      "lora_xs_frozen_svd_per_layer_mb": 0.055,
+      "vera_shared_basis_mb": 0.875,
+      "train_B16_L128": {
+        "CT-SFM Hair-Cell (k=256)": {
+          "status": "OK",
+          "latency_ms": 4.358,
+          "peak_extra_vram_mb": 44.74
+        },
+        "CT-SFM Hair-Cell (k=2d, R1)": {
+          "status": "OK",
+          "latency_ms": 5.737,
+          "peak_extra_vram_mb": 69.13
+        },
+        "CR-SFM Block (k=256, 16x16)": {
+          "status": "OK",
+          "latency_ms": 4.347,
+          "peak_extra_vram_mb": 42.17
+        },
+        "Legacy CSR SFM-PEFT (v1, k=2d)": {
+          "status": "OK",
+          "latency_ms": 10.893,
+          "peak_extra_vram_mb": 66.49
+        },
+        "Materialized-FourierFT-FFT (O(d^2logd))": {
+          "status": "OK",
+          "latency_ms": 8.436,
+          "peak_extra_vram_mb": 24.29
+        },
+        "LoRA-XS-Bank (r=16, k=256)": {
+          "status": "OK",
+          "latency_ms": 0.893,
+          "peak_extra_vram_mb": 10.62
+        },
+        "VeRA-Bank (r=256, k=256)": {
+          "status": "OK",
+          "latency_ms": 0.854,
+          "peak_extra_vram_mb": 14.99
+        },
+        "Batched-Einsum LoRA-Bank (r=1)": {
+          "status": "OK",
+          "latency_ms": 0.97,
+          "peak_extra_vram_mb": 10.5
+        }
+      },
+      "decode_B32_L1_8tasks": {
+        "CT-SFM Hair-Cell (k=256)": {
+          "status": "OK",
+          "latency_ms": 1.034,
+          "peak_extra_vram_mb": 1.07
+        },
+        "CT-SFM Hair-Cell (k=2d, R1)": {
+          "status": "OK",
+          "latency_ms": 1.1,
+          "peak_extra_vram_mb": 2.25
+        },
+        "CR-SFM Block (k=256, 16x16)": {
+          "status": "OK",
+          "latency_ms": 1.461,
+          "peak_extra_vram_mb": 0.93
+        },
+        "Legacy CSR SFM-PEFT (v1, k=2d)": {
+          "status": "OK",
+          "latency_ms": 0.991,
+          "peak_extra_vram_mb": 2.46
+        },
+        "Materialized-FourierFT-FFT (O(d^2logd))": {
+          "status": "OK",
+          "latency_ms": 9.017,
+          "peak_extra_vram_mb": 18.48
+        },
+        "LoRA-XS-Bank (r=16, k=256)": {
+          "status": "OK",
+          "latency_ms": 0.256,
+          "peak_extra_vram_mb": 0.13
+        },
+        "VeRA-Bank (r=256, k=256)": {
+          "status": "OK",
+          "latency_ms": 0.155,
+          "peak_extra_vram_mb": 0.12
+        },
+        "Batched-Einsum LoRA-Bank (r=1)": {
+          "status": "OK",
+          "latency_ms": 0.24,
+          "peak_extra_vram_mb": 0.22
+        }
+      },
+      "prefill_B16_L128_8tasks": {
+        "CT-SFM Hair-Cell (k=256)": {
+          "status": "OK",
+          "latency_ms": 4.36,
+          "peak_extra_vram_mb": 43.8
+        },
+        "CT-SFM Hair-Cell (k=2d, R1)": {
+          "status": "OK",
+          "latency_ms": 4.661,
+          "peak_extra_vram_mb": 43.8
+        },
+        "CR-SFM Block (k=256, 16x16)": {
+          "status": "OK",
+          "latency_ms": 5.643,
+          "peak_extra_vram_mb": 43.83
+        },
+        "Legacy CSR SFM-PEFT (v1, k=2d)": {
+          "status": "OK",
+          "latency_ms": 4.637,
+          "peak_extra_vram_mb": 57.75
+        },
+        "Materialized-FourierFT-FFT (O(d^2logd))": {
+          "status": "OK",
+          "latency_ms": 7.669,
+          "peak_extra_vram_mb": 22.33
+        },
+        "LoRA-XS-Bank (r=16, k=256)": {
+          "status": "OK",
+          "latency_ms": 0.295,
+          "peak_extra_vram_mb": 7.07
+        },
+        "VeRA-Bank (r=256, k=256)": {
+          "status": "OK",
+          "latency_ms": 0.174,
+          "peak_extra_vram_mb": 8.0
+        },
+        "Batched-Einsum LoRA-Bank (r=1)": {
+          "status": "OK",
+          "latency_ms": 0.239,
+          "peak_extra_vram_mb": 7.06
+        }
+      }
+    },
+    "2048": {
+      "d": 2048,
+      "k_subrank1": 256,
+      "k_rank1": 4096,
+      "dense_dW_fp32_mb": 16.0,
+      "lora_xs_frozen_svd_per_layer_mb": 0.125,
+      "vera_shared_basis_mb": 2.0,
+      "train_B16_L128": {
+        "CT-SFM Hair-Cell (k=256)": {
+          "status": "OK",
+          "latency_ms": 7.874,
+          "peak_extra_vram_mb": 99.55
+        },
+        "CT-SFM Hair-Cell (k=2d, R1)": {
+          "status": "OK",
+          "latency_ms": 11.164,
+          "peak_extra_vram_mb": 132.81
+        },
+        "CR-SFM Block (k=256, 16x16)": {
+          "status": "OK",
+          "latency_ms": 6.83,
+          "peak_extra_vram_mb": 96.99
+        },
+        "Legacy CSR SFM-PEFT (v1, k=2d)": {
+          "status": "OK",
+          "latency_ms": 19.353,
+          "peak_extra_vram_mb": 152.8
+        },
+        "Materialized-FourierFT-FFT (O(d^2logd))": {
+          "status": "OK",
+          "latency_ms": 30.029,
+          "peak_extra_vram_mb": 104.87
+        },
+        "LoRA-XS-Bank (r=16, k=256)": {
+          "status": "OK",
+          "latency_ms": 1.127,
+          "peak_extra_vram_mb": 24.93
+        },
+        "VeRA-Bank (r=256, k=256)": {
+          "status": "OK",
+          "latency_ms": 0.85,
+          "peak_extra_vram_mb": 26.81
+        },
+        "Batched-Einsum LoRA-Bank (r=1)": {
+          "status": "OK",
+          "latency_ms": 1.463,
+          "peak_extra_vram_mb": 24.82
+        }
+      },
+      "decode_B32_L1_8tasks": {
+        "CT-SFM Hair-Cell (k=256)": {
+          "status": "OK",
+          "latency_ms": 1.062,
+          "peak_extra_vram_mb": 2.2
+        },
+        "CT-SFM Hair-Cell (k=2d, R1)": {
+          "status": "OK",
+          "latency_ms": 1.041,
+          "peak_extra_vram_mb": 5.13
+        },
+        "CR-SFM Block (k=256, 16x16)": {
+          "status": "OK",
+          "latency_ms": 1.264,
+          "peak_extra_vram_mb": 2.05
+        },
+        "Legacy CSR SFM-PEFT (v1, k=2d)": {
+          "status": "OK",
+          "latency_ms": 0.801,
+          "peak_extra_vram_mb": 5.63
+        },
+        "Materialized-FourierFT-FFT (O(d^2logd))": {
+          "status": "OK",
+          "latency_ms": 30.299,
+          "peak_extra_vram_mb": 96.19
+        },
+        "LoRA-XS-Bank (r=16, k=256)": {
+          "status": "OK",
+          "latency_ms": 0.269,
+          "peak_extra_vram_mb": 0.27
+        },
+        "VeRA-Bank (r=256, k=256)": {
+          "status": "OK",
+          "latency_ms": 0.176,
+          "peak_extra_vram_mb": 0.27
+        },
+        "Batched-Einsum LoRA-Bank (r=1)": {
+          "status": "OK",
+          "latency_ms": 0.359,
+          "peak_extra_vram_mb": 0.5
+        }
+      },
+      "prefill_B16_L128_8tasks": {
+        "CT-SFM Hair-Cell (k=256)": {
+          "status": "OK",
+          "latency_ms": 5.872,
+          "peak_extra_vram_mb": 100.75
+        },
+        "CT-SFM Hair-Cell (k=2d, R1)": {
+          "status": "OK",
+          "latency_ms": 6.802,
+          "peak_extra_vram_mb": 100.75
+        },
+        "CR-SFM Block (k=256, 16x16)": {
+          "status": "OK",
+          "latency_ms": 6.214,
+          "peak_extra_vram_mb": 100.08
+        },
+        "Legacy CSR SFM-PEFT (v1, k=2d)": {
+          "status": "OK",
+          "latency_ms": 5.778,
+          "peak_extra_vram_mb": 132.69
+        },
+        "Materialized-FourierFT-FFT (O(d^2logd))": {
+          "status": "OK",
+          "latency_ms": 30.292,
+          "peak_extra_vram_mb": 105.88
+        },
+        "LoRA-XS-Bank (r=16, k=256)": {
+          "status": "OK",
+          "latency_ms": 0.293,
+          "peak_extra_vram_mb": 16.88
+        },
+        "VeRA-Bank (r=256, k=256)": {
+          "status": "OK",
+          "latency_ms": 0.241,
+          "peak_extra_vram_mb": 17.81
+        },
+        "Batched-Einsum LoRA-Bank (r=1)": {
+          "status": "OK",
+          "latency_ms": 0.322,
+          "peak_extra_vram_mb": 16.94
+        }
+      }
+    },
+    "4096": {
+      "d": 4096,
+      "k_subrank1": 256,
+      "k_rank1": 8192,
+      "dense_dW_fp32_mb": 64.0,
+      "lora_xs_frozen_svd_per_layer_mb": 0.25,
+      "vera_shared_basis_mb": 4.0,
+      "train_B16_L128": {
+        "CT-SFM Hair-Cell (k=256)": {
+          "status": "OK",
+          "latency_ms": 15.008,
+          "peak_extra_vram_mb": 194.74
+        },
+        "CT-SFM Hair-Cell (k=2d, R1)": {
+          "status": "OK",
+          "latency_ms": 23.345,
+          "peak_extra_vram_mb": 256.05
+        },
+        "CR-SFM Block (k=256, 16x16)": {
+          "status": "OK",
+          "latency_ms": 12.848,
+          "peak_extra_vram_mb": 192.17
+        },
+        "Legacy CSR SFM-PEFT (v1, k=2d)": {
+          "status": "OK",
+          "latency_ms": 34.454,
+          "peak_extra_vram_mb": 303.97
+        },
+        "Materialized-FourierFT-FFT (O(d^2logd))": {
+          "status": "OK",
+          "latency_ms": 124.477,
+          "peak_extra_vram_mb": 400.09
+        },
+        "LoRA-XS-Bank (r=16, k=256)": {
+          "status": "OK",
+          "latency_ms": 1.0,
+          "peak_extra_vram_mb": 48.12
+        },
+        "VeRA-Bank (r=256, k=256)": {
+          "status": "OK",
+          "latency_ms": 1.026,
+          "peak_extra_vram_mb": 49.99
+        },
+        "Batched-Einsum LoRA-Bank (r=1)": {
+          "status": "OK",
+          "latency_ms": 0.939,
+          "peak_extra_vram_mb": 48.02
+        }
+      },
+      "decode_B32_L1_8tasks": {
+        "CT-SFM Hair-Cell (k=256)": {
+          "status": "OK",
+          "latency_ms": 1.304,
+          "peak_extra_vram_mb": 4.2
+        },
+        "CT-SFM Hair-Cell (k=2d, R1)": {
+          "status": "OK",
+          "latency_ms": 1.085,
+          "peak_extra_vram_mb": 10.94
+        },
+        "CR-SFM Block (k=256, 16x16)": {
+          "status": "OK",
+          "latency_ms": 1.235,
+          "peak_extra_vram_mb": 4.05
+        },
+        "Legacy CSR SFM-PEFT (v1, k=2d)": {
+          "status": "OK",
+          "latency_ms": 0.839,
+          "peak_extra_vram_mb": 11.94
+        },
+        "Materialized-FourierFT-FFT (O(d^2logd))": {
+          "status": "OK",
+          "latency_ms": 113.68,
+          "peak_extra_vram_mb": 384.38
+        },
+        "LoRA-XS-Bank (r=16, k=256)": {
+          "status": "OK",
+          "latency_ms": 0.454,
+          "peak_extra_vram_mb": 0.52
+        },
+        "VeRA-Bank (r=256, k=256)": {
+          "status": "OK",
+          "latency_ms": 0.178,
+          "peak_extra_vram_mb": 0.52
+        },
+        "Batched-Einsum LoRA-Bank (r=1)": {
+          "status": "OK",
+          "latency_ms": 0.263,
+          "peak_extra_vram_mb": 1.0
+        }
+      },
+      "prefill_B16_L128_8tasks": {
+        "CT-SFM Hair-Cell (k=256)": {
+          "status": "OK",
+          "latency_ms": 9.45,
+          "peak_extra_vram_mb": 200.86
+        },
+        "CT-SFM Hair-Cell (k=2d, R1)": {
+          "status": "OK",
+          "latency_ms": 10.321,
+          "peak_extra_vram_mb": 200.05
+        },
+        "CR-SFM Block (k=256, 16x16)": {
+          "status": "OK",
+          "latency_ms": 9.222,
+          "peak_extra_vram_mb": 200.08
+        },
+        "Legacy CSR SFM-PEFT (v1, k=2d)": {
+          "status": "OK",
+          "latency_ms": 9.668,
+          "peak_extra_vram_mb": 264.0
+        },
+        "Materialized-FourierFT-FFT (O(d^2logd))": {
+          "status": "OK",
+          "latency_ms": 114.253,
+          "peak_extra_vram_mb": 402.78
+        },
+        "LoRA-XS-Bank (r=16, k=256)": {
+          "status": "OK",
+          "latency_ms": 0.341,
+          "peak_extra_vram_mb": 32.07
+        },
+        "VeRA-Bank (r=256, k=256)": {
+          "status": "OK",
+          "latency_ms": 0.435,
+          "peak_extra_vram_mb": 33.0
+        },
+        "Batched-Einsum LoRA-Bank (r=1)": {
+          "status": "OK",
+          "latency_ms": 0.464,
+          "peak_extra_vram_mb": 32.25
+        }
+      }
+    },
+    "8192": {
+      "d": 8192,
+      "k_subrank1": 256,
+      "k_rank1": 16384,
+      "dense_dW_fp32_mb": 256.0,
+      "lora_xs_frozen_svd_per_layer_mb": 0.5,
+      "vera_shared_basis_mb": 8.0,
+      "train_B16_L128": {
+        "CT-SFM Hair-Cell (k=256)": {
+          "status": "OK",
+          "latency_ms": 29.653,
+          "peak_extra_vram_mb": 386.74
+        },
+        "CT-SFM Hair-Cell (k=2d, R1)": {
+          "status": "OK",
+          "latency_ms": 75.434,
+          "peak_extra_vram_mb": 512.05
+        },
+        "CR-SFM Block (k=256, 16x16)": {
+          "status": "OK",
+          "latency_ms": 25.603,
+          "peak_extra_vram_mb": 384.17
+        },
+        "Legacy CSR SFM-PEFT (v1, k=2d)": {
+          "status": "OK",
+          "latency_ms": 75.404,
+          "peak_extra_vram_mb": 607.94
+        },
+        "Materialized-FourierFT-FFT (O(d^2logd))": {
+          "status": "OK",
+          "latency_ms": 520.247,
+          "peak_extra_vram_mb": 1568.19
+        },
+        "LoRA-XS-Bank (r=16, k=256)": {
+          "status": "OK",
+          "latency_ms": 1.52,
+          "peak_extra_vram_mb": 96.12
+        },
+        "VeRA-Bank (r=256, k=256)": {
+          "status": "OK",
+          "latency_ms": 2.001,
+          "peak_extra_vram_mb": 97.99
+        },
+        "Batched-Einsum LoRA-Bank (r=1)": {
+          "status": "OK",
+          "latency_ms": 1.818,
+          "peak_extra_vram_mb": 96.03
+        }
+      },
+      "decode_B32_L1_8tasks": {
+        "CT-SFM Hair-Cell (k=256)": {
+          "status": "OK",
+          "latency_ms": 1.009,
+          "peak_extra_vram_mb": 8.88
+        },
+        "CT-SFM Hair-Cell (k=2d, R1)": {
+          "status": "OK",
+          "latency_ms": 1.118,
+          "peak_extra_vram_mb": 22.06
+        },
+        "CR-SFM Block (k=256, 16x16)": {
+          "status": "OK",
+          "latency_ms": 1.172,
+          "peak_extra_vram_mb": 8.74
+        },
+        "Legacy CSR SFM-PEFT (v1, k=2d)": {
+          "status": "OK",
+          "latency_ms": 0.854,
+          "peak_extra_vram_mb": 24.0
+        },
+        "Materialized-FourierFT-FFT (O(d^2logd))": {
+          "status": "OK",
+          "latency_ms": 452.788,
+          "peak_extra_vram_mb": 1536.75
+        },
+        "LoRA-XS-Bank (r=16, k=256)": {
+          "status": "OK",
+          "latency_ms": 0.316,
+          "peak_extra_vram_mb": 1.02
+        },
+        "VeRA-Bank (r=256, k=256)": {
+          "status": "OK",
+          "latency_ms": 0.211,
+          "peak_extra_vram_mb": 1.02
+        },
+        "Batched-Einsum LoRA-Bank (r=1)": {
+          "status": "OK",
+          "latency_ms": 0.253,
+          "peak_extra_vram_mb": 2.0
+        }
+      },
+      "prefill_B16_L128_8tasks": {
+        "CT-SFM Hair-Cell (k=256)": {
+          "status": "OK",
+          "latency_ms": 15.503,
+          "peak_extra_vram_mb": 400.86
+        },
+        "CT-SFM Hair-Cell (k=2d, R1)": {
+          "status": "OK",
+          "latency_ms": 19.277,
+          "peak_extra_vram_mb": 400.86
+        },
+        "CR-SFM Block (k=256, 16x16)": {
+          "status": "OK",
+          "latency_ms": 15.771,
+          "peak_extra_vram_mb": 400.89
+        },
+        "Legacy CSR SFM-PEFT (v1, k=2d)": {
+          "status": "OK",
+          "latency_ms": 22.185,
+          "peak_extra_vram_mb": 528.81
+        },
+        "Materialized-FourierFT-FFT (O(d^2logd))": {
+          "status": "OK",
+          "latency_ms": 454.797,
+          "peak_extra_vram_mb": 1572.19
+        },
+        "LoRA-XS-Bank (r=16, k=256)": {
+          "status": "OK",
+          "latency_ms": 0.631,
+          "peak_extra_vram_mb": 64.07
+        },
+        "VeRA-Bank (r=256, k=256)": {
+          "status": "OK",
+          "latency_ms": 0.796,
+          "peak_extra_vram_mb": 65.0
+        },
+        "Batched-Einsum LoRA-Bank (r=1)": {
+          "status": "OK",
+          "latency_ms": 0.642,
+          "peak_extra_vram_mb": 64.5
+        }
+      }
+    },
+    "12288": {
+      "d": 12288,
+      "k_subrank1": 256,
+      "k_rank1": 24576,
+      "dense_dW_fp32_mb": 576.0,
+      "lora_xs_frozen_svd_per_layer_mb": 0.75,
+      "vera_shared_basis_mb": 12.0,
+      "train_B16_L128": {
+        "CT-SFM Hair-Cell (k=256)": {
+          "status": "OK",
+          "latency_ms": 44.674,
+          "peak_extra_vram_mb": 674.74
+        },
+        "CT-SFM Hair-Cell (k=2d, R1)": {
+          "status": "OK",
+          "latency_ms": 143.664,
+          "peak_extra_vram_mb": 864.05
+        },
+        "CR-SFM Block (k=256, 16x16)": {
+          "status": "OK",
+          "latency_ms": 41.764,
+          "peak_extra_vram_mb": 672.17
+        },
+        "Legacy CSR SFM-PEFT (v1, k=2d)": {
+          "status": "OK",
+          "latency_ms": 123.02,
+          "peak_extra_vram_mb": 1007.91
+        },
+        "Materialized-FourierFT-FFT (O(d^2logd))": {
+          "status": "OK",
+          "latency_ms": 1209.706,
+          "peak_extra_vram_mb": 4080.28
+        },
+        "LoRA-XS-Bank (r=16, k=256)": {
+          "status": "OK",
+          "latency_ms": 2.245,
+          "peak_extra_vram_mb": 144.12
+        },
+        "VeRA-Bank (r=256, k=256)": {
+          "status": "OK",
+          "latency_ms": 3.056,
+          "peak_extra_vram_mb": 145.99
+        },
+        "Batched-Einsum LoRA-Bank (r=1)": {
+          "status": "OK",
+          "latency_ms": 3.398,
+          "peak_extra_vram_mb": 144.05
+        }
+      },
+      "decode_B32_L1_8tasks": {
+        "CT-SFM Hair-Cell (k=256)": {
+          "status": "OK",
+          "latency_ms": 1.113,
+          "peak_extra_vram_mb": 13.76
+        },
+        "CT-SFM Hair-Cell (k=2d, R1)": {
+          "status": "OK",
+          "latency_ms": 1.594,
+          "peak_extra_vram_mb": 32.5
+        },
+        "CR-SFM Block (k=256, 16x16)": {
+          "status": "OK",
+          "latency_ms": 1.519,
+          "peak_extra_vram_mb": 13.62
+        },
+        "Legacy CSR SFM-PEFT (v1, k=2d)": {
+          "status": "OK",
+          "latency_ms": 1.016,
+          "peak_extra_vram_mb": 35.31
+        },
+        "Materialized-FourierFT-FFT (O(d^2logd))": {
+          "status": "OK",
+          "latency_ms": 1102.886,
+          "peak_extra_vram_mb": 4033.13
+        },
+        "LoRA-XS-Bank (r=16, k=256)": {
+          "status": "OK",
+          "latency_ms": 0.41,
+          "peak_extra_vram_mb": 1.52
+        },
+        "VeRA-Bank (r=256, k=256)": {
+          "status": "OK",
+          "latency_ms": 0.206,
+          "peak_extra_vram_mb": 1.52
+        },
+        "Batched-Einsum LoRA-Bank (r=1)": {
+          "status": "OK",
+          "latency_ms": 0.326,
+          "peak_extra_vram_mb": 3.0
+        }
+      },
+      "prefill_B16_L128_8tasks": {
+        "CT-SFM Hair-Cell (k=256)": {
+          "status": "OK",
+          "latency_ms": 24.427,
+          "peak_extra_vram_mb": 696.06
+        },
+        "CT-SFM Hair-Cell (k=2d, R1)": {
+          "status": "OK",
+          "latency_ms": 35.276,
+          "peak_extra_vram_mb": 696.06
+        },
+        "CR-SFM Block (k=256, 16x16)": {
+          "status": "OK",
+          "latency_ms": 25.07,
+          "peak_extra_vram_mb": 696.09
+        },
+        "Legacy CSR SFM-PEFT (v1, k=2d)": {
+          "status": "OK",
+          "latency_ms": 40.764,
+          "peak_extra_vram_mb": 888.0
+        },
+        "Materialized-FourierFT-FFT (O(d^2logd))": {
+          "status": "OK",
+          "latency_ms": 1105.979,
+          "peak_extra_vram_mb": 4086.28
+        },
+        "LoRA-XS-Bank (r=16, k=256)": {
+          "status": "OK",
+          "latency_ms": 0.946,
+          "peak_extra_vram_mb": 96.07
+        },
+        "VeRA-Bank (r=256, k=256)": {
+          "status": "OK",
+          "latency_ms": 1.18,
+          "peak_extra_vram_mb": 97.0
+        },
+        "Batched-Einsum LoRA-Bank (r=1)": {
+          "status": "OK",
+          "latency_ms": 1.286,
+          "peak_extra_vram_mb": 96.75
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,392 @@
+\documentclass[10pt,letterpaper]{article}
+\usepackage[margin=0.88in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{microtype}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage{placeins}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!60!black,
+  citecolor=blue!60!black,
+  urlcolor=blue!60!black
+}
+
+\newtheorem{proposition}{Proposition}
+\setlength{\parskip}{3.5pt}
+\setlength{\parindent}{0pt}
+
+\title{\textbf{Cochlear Tonotopic Spectral Multiplexing: Exact-Rank Sub-Rank-1 Continual Adaptation of LLMs with Zero Forgetting and Conformal OOD Gating}}
+\author{
+  Anonymous Authors \\
+  \texttt{Code \& Verified Experimental Ledger: https://github.com/mumong/colab-ai-studio}
+}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Continual parameter-efficient fine-tuning (PEFT) of frozen Large Language Models (LLMs) faces a structural bottleneck in the \emph{Sub-Rank-1} regime ($k \ll d$ trainable parameters per $d \times d$ projection): per-layer LoRA cannot exist below $2d$ parameters, while existing extreme-compression adapters either trap updates inside frozen base SVD subspaces (\textsc{LoRA-XS}), require large frozen projection bases (\textsc{VeRA}), or suffer rank collapse and spatial neuron dead zones. Inspired by cochlear tonotopic frequency selectivity and lateral inhibition, we introduce \textbf{CT-SFM} (\emph{Cochlear Tonotopic Active Spectral Frequency Multiplexing}). CT-SFM combines: (1) a matrix-free FP32 \texttt{rfft}/\texttt{irfft} 2D-DCT hair-cell autograd operator saving only $2\,\text{MB/layer}$ of backward activations---running $27.1\times$ faster in training and $991\times$ faster ($293\times$ lower peak extra VRAM) in heterogeneous mixed-batch decoding than an $\mathcal{O}(d^2 \log d)$ materialized 2D-FFT FourierFT baseline at $d=12{,}288$; (2) one-step coherent active gradient probing with exact \emph{tonotopic lateral repulsion} (\texttt{cap=1}), guaranteeing exact per-task matrix rank $\min(k,d)$ and exact zero backward transfer ($\text{BWT}=0.0$) without rank collapse; (3) optional freeze-safe \emph{sympathetic harmonic resonance} ($\beta_{t,i}$) enabling interpretable cross-task forward transfer with $\text{BWT}=0.0$; and (4) drift-free split-conformal subspace gating for out-of-distribution (OOD) safety. Across four official-split, leak-free experimental suites on \textsc{Qwen2.5-0.5B} and \textsc{1.5B}, CT-SFM outperforms every iso-parameter baseline at ultra-low budget $k=64$ ($0.036\times$ Rank-1 LoRA; $p \le 0.00134$), matches $7\times$--$12\times$ larger full Rank-1 \textsc{LoRA-Bank} on 5-task ($k=256$) and 15-task continual classification ($66.15\%$ vs.\ $65.17\%$ blind accuracy at $4.0\times$ smaller true adapter storage including \texttt{uint16} coordinates), and preserves OOD \textsc{MMLU-Wrap} ($65.6\%$ vs.\ $65.6\%$ base; \textsc{O-LoRA} collapses to $39.2\%$). We further map the exact spectral-vs.-spatial regime boundary: 2D-DCT dominates ultra-low budgets and 15-task classification, whereas our same \texttt{cap=1} active probing in spatial coordinates (\textsc{Spatial-Probed}) excels on localized factual generation (\textsc{SciQ}), and we formally prove why causal lateral inhibition breaks split-conformal exchangeability.
+\end{abstract}
+
+\section{Introduction}
+Deploying a single frozen LLM backbone across a continually arriving stream of $T$ tasks requires balancing four competing requirements: (i) \emph{exact zero forgetting} ($\text{BWT}=0.0$) without rehearsal buffers, (ii) \emph{Sub-Rank-1 parameter compactness} ($k \ll d$ trainable scalars per layer) to host dozens or hundreds of skills cheaply, (iii) \emph{practical GPU systems scaling} for heterogeneous multi-task serving without materializing dense $\mathcal{O}(d^2)$ updates, and (iv) \emph{general-capability preservation} on out-of-distribution (OOD) prompts such as \textsc{WikiText-2} and \textsc{MMLU}.
+
+Standard sequential continual PEFT methods such as \textsc{Seq-LoRA} and orthogonal-subspace \textsc{O-LoRA}~\cite{wang2023olora} operate on shared weights or additive low-rank sums; in our official-split 15-task stream on \textsc{Qwen2.5-1.5B}, both \textsc{O-LoRA} ($3.76\%$, $\text{BWT}=-66.6\%$) and \textsc{FourierFT-Seq} ($3.77\%$, $\text{BWT}=-71.7\%$) suffer catastrophic collapse, while in open-ended generation \textsc{O-LoRA} degrades wrapper-matched \textsc{MMLU-Wrap} from $65.6\%$ down to $39.2\%$. Conversely, task-isolated adapter banks eliminate forgetting ($\text{BWT}=0.0$) when paired with a drift-free task router, yet face a sharp architectural barrier below Rank-1 ($k < 2d$):
+\begin{itemize}[leftmargin=1.3em, itemsep=1.5pt, topsep=2pt]
+  \item \textbf{LoRA's Rank-1 Floor:} Rank-1 \textsc{LoRA-Bank} requires at least $2d$ parameters per projection ($3{,}072$ at $d=1{,}536$). Dropping layers to match a $k \ll 2d$ budget (\textsc{Layer-Sparse-LoRA}) sacrifices depth coverage and loses $8$--$16$ percentage points (pp).
+  \item \textbf{Hidden Frozen Basis Overhead:} \textsc{VeRA}~\cite{kopiczko2024vera} shares frozen random projections $(A, B)$ across layers ($2kd$ frozen floats---up to $3.21\text{M}$ parameters at $k=1{,}792$), while \textsc{LoRA-XS}~\cite{balazy2024loraxs} stores per-layer frozen SVD factors ($2bd$ per layer) and traps all tasks inside the base weight's top-$b$ singular subspace.
+  \item \textbf{Spatial Dead Zones \& Spectral Rank Collapse:} Random coordinate masks in weight space leave at least $d - k$ input/output neurons uncoupled (\emph{dead zones}). Moving to 2D-DCT spectral space~\cite{gao2024fourierft} couples every coordinate to all $d^2$ weights, but naive materialized 2D-FFT incurs $\mathcal{O}(d^2 \log d)$ compute and gigabytes of VRAM per layer, while unconstrained gradient top-$k$ probing collapses all $k$ coordinates onto a handful of dominant frequency rows (effective rank $28.4 / 256$ in our experiments!).
+\end{itemize}
+
+\paragraph{Biological Inspiration \& Core Contributions.}
+In the mammalian cochlea, outer hair cells actively amplify task-salient resonant frequencies while tonotopic lateral inhibition suppresses adjacent channels, maximizing frequency diversity across a tight neural budget. Translating this principle into matrix-free spectral PEFT yields \textbf{CT-SFM}, with four strictly verified contributions:
+\begin{enumerate}[leftmargin=1.3em, itemsep=1.5pt, topsep=2pt]
+  \item \textbf{Matrix-Free \texttt{rfft}/\texttt{irfft} Hair-Cell 2D-DCT Operator (Section~\ref{sec:method_op}):} Replaces irregular cuSPARSE CSR and $\mathcal{O}(d^2 \log d)$ materialized 2D-FFT with an exact FP32 half-spectrum \texttt{rfft}/\texttt{irfft} custom autograd kernel saving only $z_{\text{sel}} \in \mathbb{R}^{N \times k}$ ($2.0\,\text{MB/layer}$). At $d=12{,}288$ on Tesla T4, CT-SFM ($k=256$) achieves $27.1\times$ faster training, $45.4\times$ faster prefill, and $991\times$ faster ($293\times$ lower peak extra VRAM; $1.11\,\text{ms}$) mixed-batch decode than materialized 2D-FFT FourierFT.
+  \item \textbf{Coherent Active Probing + Exact Tonotopic Lateral Repulsion (Section~\ref{sec:method_repulsion}):} Enforcing at most one coordinate per spectral row and column (\texttt{cap=1}) on unoccupied 2D-DCT coordinates mathematically guarantees $\text{rank}(\Delta W_t) = \min(k, d)$ and $\text{BWT}=0.0$. Controlled ablations prove \texttt{cap=1} eliminates rank collapse ($28.4 \to 256.0$), improving accuracy by $+2.60\,\text{pp}$ ($p=0.00055$) over \texttt{cap=0} and $+6.23\,\text{pp}$ ($p=0.00036$) over $16\times 16$ critical-band blocks.
+  \item \textbf{Sub-Rank-1 Dominance, 15-Task Scaling, and Honest Regime Mapping (Sections~\ref{sec:s2a}--\ref{sec:s3}):} On official, leak-free splits, CT-SFM beats every iso-parameter competitor at $k=64$ ($p \le 0.00134$), matches $7\times$--$12\times$ larger Rank-1 \textsc{LoRA-Bank} on 5-task and 15-task classification ($4.0\times$ smaller true adapter bytes including \texttt{uint16} coordinates; $4.6\times$ smaller than \textsc{VeRA-Bank}/\textsc{LoRA-XS}), and learns interpretable semantic clusters via freeze-safe sympathetic couplings $\beta_{t,i}$ ($\text{BWT}=0.0$). Equally importantly, we uncover and explain a clean \emph{Spectral-vs.-Spatial regime split}: 2D-DCT wins at ultra-low $k \ll d$ and 15-task classification, while our same \texttt{cap=1} active probing in spatial coordinates (\textsc{Spatial-Probed}) beats 2D-DCT on localized factual generation (\textsc{SciQ}) in Suite~3.
+  \item \textbf{Split-Conformal OOD Preservation \& Causal Drift Analysis (Section~\ref{sec:method_router}, \ref{sec:s3}):} We evaluate \emph{direct joint gated} ID generative scores alongside \textsc{WikiText-2}, 500 stratified \textsc{MMLU-Std/Wrap}, and 200 \textsc{GSM8K} prompts. Order-invariant \textsc{Raw-Subspace} split-conformal gating preserves \textsc{MMLU-Wrap} at $65.6\%$ ($-0.0\,\text{pp}$ vs.\ frozen base) and \textsc{WikiText-2} PPL at $15.80$ (base $15.79$), whereas we prove mathematically and empirically why adding causal cross-task lateral inhibition (\textsc{LI-Subspace}) breaks split-conformal exchangeability.
+\end{enumerate}
+
+\section{Related Work}
+\paragraph{Continual PEFT for LLMs.}
+Regularization and orthogonal-gradient approaches such as \textsc{O-LoRA}~\cite{wang2023olora}, \textsc{I-LoRA}, and \textsc{SAP} restrict new task updates to subspaces orthogonal to prior tasks, yet still accumulate additive drift across shared layers and degrade general OOD capabilities on benchmarks like \textsc{TRACE}~\cite{wang2023trace}. Analytic frozen-feature methods such as \textsc{RanPAC}~\cite{mcdonnell2023ranpac} avoid forgetting for classification via high-dimensional ridge regression ($20.5\text{M}$ persistent parameters in our Suite~2A) but cannot perform open-ended generation. Adapter-bank routing methods (e.g., prototype, Mahalanobis, and subspace routers) guarantee $\text{BWT}=0.0$ when features are frozen before adapter injection, making adapter compactness, expressivity below Rank-1, and OOD fallback gating the central open challenges.
+
+\paragraph{Extreme-Compression \& Spectral PEFT.}
+\textsc{VeRA}~\cite{kopiczko2024vera} freezes shared random projections across layers and trains scaling vectors; \textsc{LoRA-XS}~\cite{balazy2024loraxs} freezes truncated base-weight SVD factors and trains an $r \times r$ core; \textsc{SVFT}~\cite{lingam2024svft} learns sparse off-diagonal singular-value perturbations. \textsc{FourierFT}~\cite{gao2024fourierft} and \textsc{sDCTFT} parameterize $\Delta W$ via sparse random 2D spectral coefficients, avoiding dense SVD storage but suffering $\mathcal{O}(d^2 \log d)$ dense weight materialization during training/serving and suboptimal random frequency selection. CT-SFM bridges these lines: it achieves matrix-free $\mathcal{O}(Nd\log d)$ spectral execution, replaces random spectral masks with coherent active probing and exact-rank \texttt{cap=1} lateral repulsion, and introduces freeze-safe sympathetic harmonic coupling across continual tasks.
+
+\section{Method: Cochlear Tonotopic Spectral Multiplexing (CT-SFM)}
+\label{sec:method}
+
+Let $W_0 \in \mathbb{R}^{d_{\text{out}} \times d_{\text{in}}}$ be a frozen linear projection in a transformer layer, and let $U_{d} \in \mathbb{R}^{d \times d}$ denote the orthonormal 1D DCT-II matrix ($U_d^\top U_d = I_d$). For each task $t \in \{0, \dots, T-1\}$, CT-SFM parameterizes a weight update $\Delta W_t = \alpha_{\text{eff}} \, U_{d_{\text{out}}}^\top S_t U_{d_{\text{in}}}$, where $S_t \in \mathbb{R}^{d_{\text{out}} \times d_{\text{in}}}$ has exactly $k$ trainable non-zero entries $\{c_{t,j}\}_{j=1}^k$ located at strictly task-disjoint coordinates $\Omega_t = \{(u_{t,j}, v_{t,j})\}_{j=1}^k$ ($\Omega_t \cap \Omega_{t'} = \emptyset$ for $t \ne t'$). To keep AdamW update Frobenius norms $\|\Delta W_t\|_F = \alpha_{\text{eff}} \|c_t\|_2$ invariant across budgets $k$, we set $\alpha_{\text{eff}} = \alpha \sqrt{256 / k}$.
+
+\subsection{Matrix-Free \texttt{rfft}/\texttt{irfft} Hair-Cell Operator}
+\label{sec:method_op}
+Materializing $\Delta W_t$ via a 2D inverse DCT costs $\mathcal{O}(d^2 \log d)$ operations and $\mathcal{O}(d^2)$ memory per task per layer ($576\,\text{MB}$ in FP32 at $d=12{,}288$). Instead, exploiting $y_t = x W_0^\top + \alpha_{\text{eff}} (x U_{d_{\text{in}}}^\top) S_t^\top U_{d_{\text{out}}}$, our custom autograd operator \texttt{HairCellDCTFunction} never forms $S_t$ or $\Delta W_t$:
+\begin{enumerate}[leftmargin=1.3em, itemsep=1pt, topsep=2pt]
+  \item \textbf{Half-Spectrum 1D DCT-II (\texttt{rfft}):} For $x \in \mathbb{R}^{N \times d_{\text{in}}}$, Makhoul's even-odd permutation and a single length-$d_{\text{in}}$ real FFT yield $V_{\text{half}} = \mathrm{rfft}(x_{\text{perm}}) \in \mathbb{C}^{N \times (\lfloor d_{\text{in}}/2 \rfloor + 1)}$. Using conjugate symmetry $V_{d-j} = \overline{V_j}$, we compute $z = x U_{d_{\text{in}}}^\top$ via pure real arithmetic on $(V_{\text{half}}.\text{real}, V_{\text{half}}.\text{imag})$ without allocating a full complex tensor.
+  \item \textbf{Sparse Hair-Cell Modulation:} Gather $z_{\text{sel}} = z[:, v_t] \in \mathbb{R}^{N \times k}$, modulate $z_{\text{sel}} \odot c_t$, and scatter-add into $w \in \mathbb{R}^{N \times d_{\text{out}}}$ at indices $u_t$.
+  \item \textbf{Hermitian-Folded 1D iDCT-III (\texttt{irfft}):} Fold $w$ with twiddle factors into a length-$(\lfloor d_{\text{out}}/2\rfloor + 1)$ Hermitian spectrum and invoke \texttt{irfft} (exact for both even and odd $d$), halving inverse FFT compute and buffer size relative to complex \texttt{ifft}.
+  \item \textbf{Activation-Minimal Backward:} Only $z_{\text{sel}} \in \mathbb{R}^{N \times k}$ ($2.0\,\text{MB/layer}$ at $N=2048, k=256$) and $c_t \in \mathbb{R}^k$ are saved across layers for backpropagation; $g_{\text{dct}} = \alpha_{\text{eff}}\, \mathrm{DCT}(\nabla_y \mathcal{L})$ yields $\nabla_{c_t} = \sum_n g_{\text{dct}}[n, u_t] \odot z_{\text{sel}}[n]$ and $\nabla_x = \mathrm{iDCT}(\mathrm{ScatterAdd}(v_t, g_{\text{dct}}[:, u_t] \odot c_t))$.
+\end{enumerate}
+For heterogeneous mixed-batch serving ($B$ requests spanning distinct task IDs $\{t_b\}$), CT-SFM applies \emph{one shared} 1D-DCT on $x$ and \emph{one shared} 1D-iDCT on $w$, performing vectorized \texttt{gather}/\texttt{scatter\_add\_} in between ($L=1$ decode).
+
+\subsection{Coherent Active Probing \& Exact Tonotopic Lateral Repulsion}
+\label{sec:method_repulsion}
+When task $t$ arrives, we run a single forward-backward probe pass over a small subset of task $t$'s own training split ($128$ samples for classification, $64$ for generation) with $\Delta W = 0$ (frozen base gradients). Accumulating the \emph{signed} spectral gradient $\bar{G}_t = \sum_b G_{\text{dct},b}^\top Z_{\text{dct},b} \in \mathbb{R}^{d_{\text{out}} \times d_{\text{in}}}$ cancels stochastic mini-batch noise, yielding exact first-order energy $E_t = \bar{G}_t \odot \bar{G}_t$.
+
+Masking globally occupied prior coordinates $E_t[\bigcup_{i<t} \Omega_i] \leftarrow -\infty$, unconstrained top-$k$ selection (\texttt{cap=0}) concentrates $k$ entries into a few high-energy spectral rows, causing severe rank collapse. \textbf{Tonotopic Lateral Repulsion} enforces a per-row and per-column capacity $c_{\text{eff}} = \max(\text{cap}, \lceil k / \min(d_{\text{out}}, d_{\text{in}}) \rceil)$: iteratively selecting $(u^*, v^*) = \arg\max E_t$, setting $E_t[u^*, v^*] \leftarrow -\infty$, and suppressing row $u^*$ or column $v^*$ once its count reaches $c_{\text{eff}}$.
+
+\begin{proposition}[Exact Matrix Rank \& Zero Forgetting]
+For any $k \le \min(d_{\text{out}}, d_{\text{in}})$ and $\text{cap}=1$ with non-zero learned scalars $c_{t,j} \ne 0$, the allocated spectral matrix $S_t$ has at most one non-zero entry per row and column. Because $U_{d_{\text{out}}}$ and $U_{d_{\text{in}}}$ are orthonormal, the singular values of $\Delta W_t = \alpha_{\text{eff}} U_{d_{\text{out}}}^\top S_t U_{d_{\text{in}}}$ equal $\{|\alpha_{\text{eff}} c_{t,j}|\}_{j=1}^k$, guaranteeing $\mathrm{rank}(\Delta W_t) = k$ exactly. Moreover, because $\Omega_t \cap \Omega_{t'} = \emptyset$ and per-task parameters $c_t$ are isolated in separate \texttt{ParameterList} tensors with \texttt{requires\_grad=False} for $t' \ne t$, both gradient interference and AdamW weight-decay drift on prior tasks are identically zero ($\text{BWT}=0.0$).
+\end{proposition}
+
+\begin{proposition}[Spatial Dead-Zone vs.\ Spectral Global Coupling]
+For $k < \min(d_{\text{out}}, d_{\text{in}})$, any spatial mask $\Delta W_t^{\text{sp}}$ with $\|\Delta W_t^{\text{sp}}\|_0 = k$ has at least $d_{\text{in}} - k$ identically zero columns and $d_{\text{out}} - k$ identically zero rows (fraction $\ge 1 - k/d$ of uncoupled neurons). Under 2D-DCT, every basis outer product $u_{u^*} v_{v^*}^\top$ has non-zero support on almost every entry of $\mathbb{R}^{d_{\text{out}} \times d_{\text{in}}}$, yielding $100\%$ input-output neuron coupling for all $k \ge 1$.
+\end{proposition}
+
+Setting \texttt{use\_dct=False} inside the exact same operator yields \textsc{Spatial-Probed (\texttt{cap=1})}, allowing a strictly controlled test of Proposition~2 against active repulsion alone.
+
+\subsection{Freeze-Safe Sympathetic Harmonic Resonance}
+To test whether disjoint adapters can share knowledge without breaking $\text{BWT}=0.0$, \textbf{CT-SFM+Symp} equips task $t$ with $t$ learnable scalar couplings $\beta_{t,i}$ ($i < t$) over strictly frozen prior coordinates:
+\begin{equation}
+S_t^{\text{eff}} = S_t + \sum_{i < t} \beta_{t,i} \, \mathrm{sg}(S_i),
+\end{equation}
+where $\mathrm{sg}(\cdot)$ denotes stop-gradient. All terms execute inside the \emph{same} single \texttt{DCT} $\to$ \texttt{iDCT} pass, adding only $T(T-1)/2$ scalars per projection ($1{,}680$ total scalars across 15 tasks and 16 projections) with guaranteed $\text{BWT}=0.0$.
+
+\subsection{Drift-Free Subspace Routing \& Split-Conformal OOD Gating}
+\label{sec:method_router}
+For each arriving task $t$, we extract mean-pooled prompt representations $h \in \mathbb{R}^d$ from the frozen pre-adapter layer ($h_{16}$ on \textsc{0.5B}, $h_{20}$ on \textsc{1.5B}), fit an orthonormal rank-$r_s$ ($r_s=16$) SVD basis $V_t \in \mathbb{R}^{d \times r_s}$ on $\ell_2$-normalized training features, and compute projection energy $e_t(x) = \|V_t^\top \hat{h}(x)\|_2^2 \in [0, 1]$. For OOD safety, we calibrate a per-task split-conformal quantile $\tau_t(q)$ strictly on task $t$'s held-out internal calibration slice ($200$ samples) and deploy a two-stage gate: (1) propose $t^* = \arg\max_t s(x, t)$; (2) activate adapter $t^*$ iff $s(x, t^*) \ge \tau_{t^*}(q)$, otherwise fall back to the untouched frozen base model ($t=-1$).
+
+We evaluate three router variants: (i) \textbf{\textsc{Raw-Subspace}} ($r_{\text{bg}}=0, \gamma_{\text{li}}=0$, $s(x,t)=e_t(x)$), (ii) \textbf{\textsc{BG-Subtracted}} ($r_{\text{bg}}=1$ common-mode direction estimated from the first arriving task's training features), and (iii) \textbf{\textsc{LI-Subspace}} ($r_{\text{bg}}=1$ plus Mexican-Hat lateral inhibition $s_{\text{LI}}(x,t) = e_t(x) - \gamma_{\text{li}} \max_{j \ne t} e_j(x)$, $\gamma_{\text{li}}=0.5$).
+
+\begin{proposition}[Stage-1 Invariance \& Stage-2 Causal Drift of \textsc{LI-Subspace}]
+\label{prop:li}
+(a) For any $\gamma_{\text{li}} \ge 0$, let $t_1 = \arg\max_t e_t$ and $t_2$ be the runner-up; then $s_{\text{LI}}(t_1) - s_{\text{LI}}(j) \ge (1+\gamma_{\text{li}})(e_{t_1} - e_{t_2}) \ge 0$ for all $j \ne t_1$, so lateral inhibition cannot alter Stage-1 \texttt{argmax} routing. (b) Under rehearsal-free continual arrival, $\tau_t(q)$ is calibrated against prior tasks $P_t$ ($s_{\text{cal}}(x,t) = e_t - \gamma_{\text{li}}\max_{j \in P_t} e_j$, with $P_0 = \emptyset$), whereas test-time gating subtracts $\max_{j \ne t} e_j$ over all tasks including future $j > t$. Thus $s_{\text{test}}(x,t) \le s_{\text{cal}}(x,t)$ strictly for early tasks, violating split-conformal exchangeability and inflating ID false rejection above $q$. By contrast, \textsc{Raw-Subspace} ($s_{\text{test}} \equiv s_{\text{cal}}$) is exact, causal, and task-order invariant.
+\end{proposition}
+
+\section{Experiments}
+\label{sec:exp}
+All benchmarks execute on NVIDIA Tesla T4 GPUs (FP16 activations, FP32 spectral operators) using \emph{strictly official} HuggingFace validation/test splits with zero intra-train leakage (including schema-disjoint \textsc{SQL-Gen}, verified $0$ schema overlap). Hyperparameters for every adapter family are tuned via an unbiased 4-point grid strictly on Task~0's internal calibration slice (Appendix~\ref{app:tuning}). We adapt the top 8 transformer layers' square \texttt{q\_proj} and \texttt{o\_proj} projections ($16$ projections total), verifying $0.000000$ cached-vs.-live hidden-state equivalence for both $h_{16}$ and $h_{20}$.
+
+\subsection{Suite 1: FP32 Verification \& Systems Scaling ($d = 896 \to 12{,}288$)}
+\label{sec:s1}
+Exact FP32 unit tests at $d \in \{896, 1536\}$ (plus odd $d=513$) confirm: \texttt{dct1d} error $\le 2.38\times 10^{-6}$, \texttt{irfft} error $\le 2.03\times 10^{-6}$ ($1.31\times 10^{-6}$ at $d=513$), \texttt{HairCellDCTFunction} forward/$\nabla_x$/relative $\nabla_c$ errors $\le 9.0\times 10^{-7}$, sympathetic $\nabla_\beta$ relative error $\le 1.55\times 10^{-6}$ (frozen prior \texttt{.grad is None}), exact \texttt{cap=1} rank $= 256 / 256$, mixed-batch $L\in\{1,16\}$ error $= 0.0$, and AdamW ($\text{wd}=0.1$) frozen drift $= 0.0$ (Appendix Table~\ref{tab:ut}).
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Suite 1: Real Tesla T4 Systems Scaling ($d = 896 \to 12{,}288$, FP16 activations).} Training ($B=16, L=128$) and heterogeneous 8-task mixed-batch Decode ($B=32, L=1$) and Prefill ($B=16, L=128$). CT-SFM ($k=256$) delivers $27.1\times$ faster training and $991\times$ faster ($293\times$ lower VRAM) decode than real $\mathcal{O}(d^2 \log d)$ materialized 2D-FFT FourierFT at $d=12{,}288$, while pure low-rank GEMMs (\textsc{LoRA-Bank}/\textsc{VeRA}) remain faster per layer.}
+\label{tab:suite1}
+\small
+\setlength{\tabcolsep}{4.5pt}
+\resizebox{\textwidth}{!}{\begin{tabular}{l|cc|cc|cc}
+\toprule
+\multirow{2}{*}{\textbf{Method (8-Task Layer)}} & \multicolumn{2}{c|}{\textbf{Train ($B{=}16, L{=}128$)}} & \multicolumn{2}{c|}{\textbf{Mixed Decode ($B{=}32, L{=}1$)}} & \multicolumn{2}{c}{\textbf{Mixed Prefill ($B{=}16, L{=}128$)}} \\
+ & $d=4096$ & $d=12288$ & $d=4096$ & $d=12288$ & $d=4096$ & $d=12288$ \\
+\midrule
+\textbf{CT-SFM Hair-Cell ($k=256$)} & 15.0ms / 195MB & \textbf{44.7ms / 675MB} & 1.30ms / 4.2MB & \textbf{1.11ms / 13.8MB} & 9.45ms / 201MB & \textbf{24.4ms / 792MB} \\
+CT-SFM Hair-Cell ($k=2d$) & 23.3ms / 256MB & 143.7ms / 864MB & 1.09ms / 10.9MB & 1.56ms / 34.0MB & 10.3ms / 200MB & 36.1ms / 792MB \\
+Legacy CSR SFM (v1, $k=2d$) & 34.5ms / 304MB & 123.0ms / 1008MB & 0.84ms / 11.9MB & 1.02ms / 35.3MB & 9.67ms / 264MB & 40.8ms / 888MB \\
+FourierFT 2D-FFT ($\mathcal{O}(d^2\log d)$) & 124.5ms / 400MB & 1212.1ms / 4080MB & 113.7ms / 384MB & 1103.5ms / 4033MB & 114.3ms / 403MB & 1108.5ms / 4086MB \\
+\midrule
+LoRA-XS-Bank ($r{=}16, k{=}256$) & 1.00ms / 48MB & 2.34ms / 144MB & 0.45ms / 0.5MB & 0.46ms / 1.5MB & 0.34ms / 32MB & 0.91ms / 96MB \\
+VeRA-Bank ($r{=}256, k{=}256$) & 1.03ms / 50MB & 3.12ms / 146MB & 0.18ms / 0.5MB & 0.21ms / 1.5MB & 0.44ms / 33MB & 1.24ms / 97MB \\
+Batched-Einsum LoRA-Bank ($r{=}1$) & 0.94ms / 48MB & 3.40ms / 144MB & 0.26ms / 1.0MB & 0.33ms / 3.0MB & 0.46ms / 32MB & 1.38ms / 97MB \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig1_systems_scaling.pdf}
+\caption{\textbf{Systems Scaling on Tesla T4 ($d=896 \to 12{,}288$).} Matrix-free CT-SFM ($k=256$) eliminates the $\mathcal{O}(d^2 \log d)$ scaling wall of materialized 2D-FFT FourierFT across training, heterogeneous mixed-batch decode ($991\times$ faster, $1.11\,\text{ms}$), and VRAM ($293\times$ lower), while low-rank GEMMs (\textsc{LoRA-Bank}) remain faster in wall-clock per-layer latency.}
+\label{fig:s1}
+\end{figure}
+
+Table~\ref{tab:suite1} and Figure~\ref{fig:s1} highlight two crucial systems findings: (1) against a \emph{fair} $\mathcal{O}(d^2 \log d)$ separable 2D-FFT baseline (no $\mathcal{O}(d^3)$ dense GEMM strawman), CT-SFM ($k=256$) slashes training latency by $27.1\times$ ($44.7$ vs.\ $1{,}212\,\text{ms}$), prefill by $45.4\times$, and mixed-batch decode by $991\times$ ($1.11$ vs.\ $1{,}103.5\,\text{ms}$; $13.8$ vs.\ $4{,}033\,\text{MB}$). Note that $675\,\text{MB}$ peak training extra VRAM at $d=12{,}288$ is \emph{transient} single-layer FFT workspace reused across depth, whereas saved backward activations are only $2.0\,\text{MB/layer}$. (2) We transparently observe that at $k=2d=24{,}576$ ($d=12{,}288$), atomic \texttt{index\_add\_} makes \texttt{HairCell} $16.8\%$ slower in training than Legacy v1 CSR ($143.7$ vs.\ $123.0\,\text{ms}$), and pure GEMM banks (\textsc{LoRA-Bank}/\textsc{VeRA}) remain faster per layer ($1.52\times$ faster end-to-end on \textsc{Qwen2.5-0.5B}: $147.3$ vs.\ $224.5\,\text{ms/step}$). CT-SFM's systems contribution is specifically making \emph{spectral} PEFT scalable for large-$d$ continual serving.
+
+\subsection{Suite 2A: Sub-Rank-1 Phase Diagram \& Controlled Repulsion Ablation}
+\label{sec:s2a}
+We evaluate 5 official classification splits on frozen \textsc{Qwen2.5-0.5B} ($d=896$, $n=5$ task orders): \textsc{AG News} (\texttt{test}), \textsc{DBPedia-4} (\texttt{test}), \textsc{SST-2} (\texttt{validation}), \textsc{Emotion-4} (\texttt{test}), and \textsc{MNLI} (\texttt{validation\_matched}), sweeping $k \in \{64, 256, 1024, 1792\}$ ($0.036\times$ to $1.0\times$ Rank-1 LoRA). Notice \textsc{VeRA-Bank} is evaluated in its $d$-only configuration to maintain exact Sub-Rank-1 $k < d$ trainable parity.
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Suite 2A: Sub-Rank-1 Parameter Sweep on Frozen Qwen2.5-0.5B (Official Splits, $n=5$ Orders, Blind-LI \%).} Classic refs: \textsc{RanPAC-Frozen} ($20.5\text{M}$ params) $=74.67{\pm}0.14\%$, \textsc{Seq-LoRA} $=15.83{\pm}4.72\%$ ($\text{BWT}=-78.8\%$), \textsc{O-LoRA} $=15.17{\pm}4.74\%$ ($\text{BWT}=-78.3\%$), \textsc{FourierFT-Seq} $=13.90{\pm}4.47\%$ ($\text{BWT}=-78.3\%$). $^{\dagger}$Statistically beaten by CT-SFM (paired $t$-test, $p<0.05$). $^{\ddagger}$Fixed-LR transfer collapse (see text).}
+\label{tab:suite2a}
+\small
+\setlength{\tabcolsep}{4.2pt}
+\resizebox{\textwidth}{!}{\begin{tabular}{l|c|cccc}
+\toprule
+\textbf{Method} & \textbf{Frozen Basis} & \textbf{$k=64$ (5.1K)} & \textbf{$k=256$ (20.5K)} & \textbf{$k=1024$ (81.9K)} & \textbf{$k=1792$ (143.4K)} \\
+\midrule
+\textbf{CT-SFM+Symp (Ours)} & 0 & \textbf{75.04 $\pm$ 0.37} & \textbf{77.15 $\pm$ 0.80} & 78.42 $\pm$ 0.79 & 79.14 $\pm$ 0.79 \\
+\textbf{CT-SFM (Ours, \texttt{cap=1})} & 0 & \textbf{74.87 $\pm$ 0.31} & \textbf{77.06 $\pm$ 0.64} & 78.33 $\pm$ 0.45 & 78.97 $\pm$ 0.52 \\
+Spatial-Probed (\texttt{cap=1}) & 0 & 73.25 $\pm$ 0.54$^{\dagger}$ & 76.98 $\pm$ 0.95 & 78.58 $\pm$ 0.67 & 78.97 $\pm$ 0.77 \\
+VeRA-Bank ($d$-only) & 115K--3.21M & 72.59 $\pm$ 0.78$^{\dagger}$ & 76.56 $\pm$ 1.07 & \textbf{78.71 $\pm$ 0.69} & \textbf{79.19 $\pm$ 0.76} \\
+DCT-Random (FourierFT-Bank) & 0 & 72.13 $\pm$ 0.43$^{\dagger}$ & 75.33 $\pm$ 0.60$^{\dagger}$ & 77.49 $\pm$ 0.79 & 77.94 $\pm$ 0.93$^{\dagger}$ \\
+Spatial-RandMask & 0 & 69.25 $\pm$ 0.50$^{\dagger}$ & 74.53 $\pm$ 0.32$^{\dagger}$ & 77.25 $\pm$ 0.83$^{\dagger}$ & 78.14 $\pm$ 0.39$^{\dagger}$ \\
+LoRA-XS-Bank (SVD) & 229K--918K & 67.18 $\pm$ 1.07$^{\dagger}$ & 72.92 $\pm$ 0.84$^{\dagger}$ & 75.43 $\pm$ 0.71$^{\dagger}$ & -- \\
+Layer-Sparse-LoRA / LoRA-Bank & 0 & 59.05 $\pm$ 1.84$^{\dagger}$ & 60.49 $\pm$ 0.84$^{\dagger}$ & 46.68 $\pm$ 6.27$^{\ddagger}$ & 76.93 $\pm$ 0.54$^{\dagger}$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig2_subrank1_phase_and_repulsion.pdf}
+\caption{\textbf{Suite 2A Phase Diagram \& Repulsion Ablation (\textsc{Qwen2.5-0.5B}).} (a) At $k=64$ ($7\%$ spatial neuron coverage), CT-SFM beats every iso-parameter baseline ($p \le 0.00134$); at $k=256$ ($1/7$ Rank-1), CT-SFM matches full Rank-1 \textsc{LoRA-Bank} ($76.93\%$); above $k=d=896$, spatial coverage saturates and \textsc{Spatial-Probed}/\textsc{VeRA-Bank} converge. (b) Controlled repulsion ablation at $k=256$ ($n=3$) proves \texttt{cap=1} eliminates \texttt{cap=0} rank collapse ($28.4 \to 256.0$, $+2.60\,\text{pp}$, $p=0.00055$).}
+\label{fig:s2a}
+\end{figure}
+
+Table~\ref{tab:suite2a} and Figure~\ref{fig:s2a} confirm three key predictions:
+\begin{itemize}[leftmargin=1.3em, itemsep=1.5pt, topsep=2pt]
+  \item \textbf{Ultra-Low Sub-Rank-1 Dominance ($k=64$, $5{,}120$ trainable params):} CT-SFM ($74.87\%$, Oracle $77.52\%$) and CT-SFM+Symp ($75.04\%$, Oracle $77.68\%$) significantly beat \emph{every} competitor: \textsc{Spatial-Probed} ($+1.62\,\text{pp}, p=0.00021$, directly confirming Proposition~2's Dead-Zone advantage), \textsc{VeRA-Bank} ($+2.28\,\text{pp}, p=0.00134$ despite $115\text{K}$ frozen floats), \textsc{DCT-Random} ($+2.74\,\text{pp}, p=0.00011$), \textsc{Spatial-RandMask} ($+5.62\,\text{pp}, p=5\times 10^{-5}$), \textsc{LoRA-XS-Bank} ($+7.69\,\text{pp}, p=3\times 10^{-5}$), and \textsc{Layer-Sparse-LoRA} ($+15.82\,\text{pp}, p=5\times 10^{-5}$).
+  \item \textbf{Matching $7\times$ Larger Rank-1 LoRA \& Beating It at Parity:} At $k=256$ ($20{,}480$ params), CT-SFM ($77.06\%$) already matches $7\times$ larger full Rank-1 \textsc{LoRA-Bank} ($76.93\%, p=0.688$) and significantly beats $20.5\text{M}$-param \textsc{RanPAC-Frozen} ($74.67\%, p=0.00122$). At Rank-1 iso-params ($k=1{,}792$), CT-SFM beats \textsc{LoRA-Bank} by $+2.04\,\text{pp}$ ($78.97\%$ vs.\ $76.93\%, p=0.00160$).
+  \item \textbf{Honest $k \ge d$ Phase Transition \& Failure Note:} Once $k > d = 896$ ($k \in \{1024, 1792\}$), spatial coverage saturates ($100\%$) and \textsc{CT-SFM}, \textsc{Spatial-Probed}, and \textsc{VeRA-Bank} statistically tie ($p > 0.28$), though \textsc{VeRA-Bank} requires $1.84\text{M}$--$3.21\text{M}$ frozen floats. Also note that \textsc{Layer-Sparse-LoRA@k1024} ($46.68{\pm}6.27\%$) reflects an LR-transfer instability (its upper-bound $\text{lr}=0.01$ tuned on $3/16$ layers at $k=256$ diverged when transferred to $10/16$ layers) and is not counted as an architectural win.
+\end{itemize}
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Controlled Repulsion \& Block-Granularity Ablation at $k=256$ (Suite 2A, $n=3$ Orders).} Removing \texttt{cap=1} lateral repulsion causes severe rank collapse ($28.4 / 256$), dropping Blind-LI by $-2.60\,\text{pp}$. We exclude $b\in\{8,4\}$ block runs from rank-ceiling claims due to an $\alpha/\sqrt{M}$ attenuation bug identified during our independent post-run audit.}
+\label{tab:ablation}
+\small
+\resizebox{\textwidth}{!}{\begin{tabular}{l|cc|ccc|c}
+\toprule
+\textbf{Variant ($k=256$/proj, $\alpha_{\text{eff}}=10.0$)} & \textbf{Min Supp.} & \textbf{Emp. Rank/Supp.} & \textbf{Blind-LI (\%)} & \textbf{Oracle (\%)} & \textbf{$\Delta$ vs.\ \texttt{cap=1}} & \textbf{Paired $p$} \\
+\midrule
+Random-Block-DCT ($b=16, M=1$) & $\le 16$ & $16.0$ & 68.95 $\pm$ 0.48 & 71.34 & $-8.14$ & 0.00208 \\
+CR-SFM Probed Block ($b=16, M=1$) & $\le 16$ & $16.0$ & 70.86 $\pm$ 0.57 & 73.30 & $-6.23$ & 0.00036 \\
+CT-SFM Hair-Cell (\texttt{cap=0}, Unconstrained) & -- & $28.4$ & 74.48 $\pm$ 0.70 & 77.15 & $-2.60$ & 0.00055 \\
+CT-SFM Hair-Cell (\texttt{cap=2}) & $k/2=128$ & $132.2$ & 76.20 $\pm$ 0.78 & 78.80 & $-0.88$ & 0.04856 \\
+\textbf{CT-SFM Hair-Cell (\texttt{cap=1}, Exact Rank)} & \textbf{256} & \textbf{256.0} & \textbf{77.08 $\pm$ 0.68} & \textbf{79.71} & \textbf{0.00} & -- \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+Table~\ref{tab:ablation} and Figure~\ref{fig:s2a}(b) isolate the causal value of \texttt{cap=1} lateral repulsion: unconstrained top-$k$ (\texttt{cap=0}) collapses $256$ spectral coordinates onto an average of just $28.4$ unique rows/columns ($74.48\%$), relaxing to \texttt{cap=2} lifts active support to $132.2$ ($76.20\%$), and exact \texttt{cap=1} reaches exact rank $256.0$ ($77.08\%$, $+2.60\,\text{pp}, p=0.00055$).
+
+\subsection{Suite 2B: 15-Task Continual Stream \& True Byte Ledger (\textsc{Qwen2.5-1.5B})}
+\label{sec:s2b}
+To test long-horizon scalability where $k/d$ shrinks further ($k=256$ on $d=1{,}536 \Rightarrow k/d = 16.7\%$, i.e., $83.3\%$ spatial dead zone and $1/12\times$ Rank-1 LoRA!), we run 15 canonical Parquet-backed official NLP benchmarks across $n=3$ task orders (including Order~2 clustered by semantics: Sentiment $\to$ NLI $\to$ Paraphrase $\to$ Topic). Table~\ref{tab:suite2b} reports a \textbf{full 4-column persistent byte ledger}, explicitly accounting for data-dependent \texttt{uint16} $(u,v)$ indices ($4\,\text{B/coord}$) for probed methods, frozen basis buffers, and shared $\mathcal{O}(1)$-depth subspace router state ($370\text{K}$ floats = $723\,\text{KB}$ FP16; amortized across layer depth).
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Suite 2B: 15-Task Continual Stream on Qwen2.5-1.5B ($k=256$, Official Splits, $n=3$ Orders) with Full 4-Column Persistent Byte Ledger.} Adapter KB counts FP16 trainable floats ($2\,\text{B}$) + learned \texttt{uint16} $(u,v)$ coords ($4\,\text{B/coord}$ for probed methods) + FP16 frozen basis ($2\,\text{B}$). All routed methods also share one $\mathcal{O}(1)$-depth subspace router ($370\text{K}$ floats; \textsc{Pooled-Mahal} uses $2.38\text{M}$). $^{\dagger}$Significantly beaten by \textsc{CT-SFM+Symp} on Blind-LI ($p<0.05$).}
+\label{tab:suite2b}
+\small
+\setlength{\tabcolsep}{3.6pt}
+\resizebox{\textwidth}{!}{\begin{tabular}{l|rrr|r|cccc}
+\toprule
+\textbf{Method (15 Tasks)} & \textbf{Train P.} & \textbf{Coords} & \textbf{Frz Basis} & \textbf{True Ad. KB} & \textbf{Blind-LI (\%)} & \textbf{Pool (\%)} & \textbf{Oracle (\%)} & \textbf{BWT} \\
+\midrule
+Zero-Shot Base & 0 & 0 & 0 & 0 & 14.23 $\pm$ 0.00 & -- & -- & 0.0 \\
+O-LoRA (Full R1) & 737,280 & 0 & 0 & 1,440 & 3.76 $\pm$ 0.69 & -- & -- & $-66.6$ \\
+FourierFT-Seq ($k=256$) & 61,440 & 0 (seed) & 0 & 120 & 3.77 $\pm$ 0.23 & -- & -- & $-71.7$ \\
+\midrule
+Layer-Sparse-LoRA & 92,160 & 0 & 0 & 180 & 58.04 $\pm$ 0.67$^{\dagger}$ & 61.80 & 66.38 & 0.0 \\
+LoRA-XS-Bank & 61,440 & 0 & 786,432 & 1,656 & 59.36 $\pm$ 0.37$^{\dagger}$ & 63.00 & 67.46 & 0.0 \\
+Spatial-RandMask & 61,440 & 0 (seed) & 0 & 120 & 63.48 $\pm$ 0.56$^{\dagger}$ & 67.56 & 72.45 & 0.0 \\
+DCT-Random & 61,440 & 0 (seed) & 0 & 120 & 63.80 $\pm$ 1.29 & 67.71 & 72.63 & 0.0 \\
+VeRA-Bank ($d$-only) & 61,440 & 0 & 786,432 & 1,656 & 64.49 $\pm$ 0.14$^{\dagger}$ & 68.41 & 73.38 & 0.0 \\
+Spatial-Probed (\texttt{cap=1}) & 61,440 & 122,880 & 0 & 360 & 64.83 $\pm$ 0.19$^{\dagger}$ & 68.88 & 73.92 & 0.0 \\
+LoRA-Bank-FullR1 (12$\times$) & 737,280 & 0 & 0 & 1,440 & 65.17 $\pm$ 0.46 & 69.20 & 74.47 & 0.0 \\
+\textbf{CT-SFM (Ours, $k=256$)} & \textbf{61,440} & 122,880 & \textbf{0} & \textbf{360} & \textbf{65.91 $\pm$ 0.56} & \textbf{70.01} & \textbf{75.18} & \textbf{0.0} \\
+\textbf{CT-SFM+Symp (Ours)} & \textbf{63,120} & 122,880 & \textbf{0} & \textbf{363} & \textbf{66.15 $\pm$ 0.32} & \textbf{70.15} & \textbf{75.48} & \textbf{0.0} \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig3_15task_and_sympathetic_heatmap.pdf}
+\caption{\textbf{Suite 2B: 15-Task Continual Stream on \textsc{Qwen2.5-1.5B} ($k=256$, $n=3$).} (a) Using $12\times$ fewer trainable parameters ($4.0\times$ smaller true adapter bytes) than full Rank-1 \textsc{LoRA-Bank}, CT-SFM and CT-SFM+Symp top every metric while \textsc{O-LoRA} and \textsc{FourierFT-Seq} collapse ($3.8\%$). (b) Causal $15\times 15$ learned sympathetic matrix $\beta_{t,i}$ (Order~2, $\text{BWT}=0.0$) spontaneously discovers Sentiment (\textsc{SST2/Yelp/Amazon/IMDB}), NLI (\textsc{MNLI/QNLI/RTE}), Paraphrase (\textsc{QQP/MRPC}), and Topic clusters while inhibiting unrelated tasks.}
+\label{fig:s2b}
+\end{figure}
+
+As predicted by Proposition~2, widening the model from $d=896$ to $d=1{,}536$ amplifies CT-SFM's edge at $k=256$: \textbf{CT-SFM+Symp} ($66.15\%$ Blind-LI, $70.15\%$ Pooled-Mahalanobis, $75.48\%$ Oracle) and \textbf{CT-SFM} ($65.91\% / 70.01\% / 75.18\%$) match and numerically exceed $12\times$ larger full Rank-1 \textsc{LoRA-Bank} ($65.17\% / 69.20\% / 74.47\%$, $p=0.162/0.293$) at $4.0\times$ smaller true adapter bytes ($360$ vs.\ $1{,}440\,\text{KB}$), while significantly beating \textsc{VeRA-Bank} ($+1.66\,\text{pp}, p=0.00465$; $4.6\times$ smaller bytes), \textsc{Spatial-Probed} ($+1.32\,\text{pp}, p=0.04535$; Oracle $+1.26\,\text{pp}, p=0.043$), \textsc{Spatial-RandMask} ($p=0.0191$), \textsc{LoRA-XS-Bank} ($p=0.00223$), and \textsc{Layer-Sparse-LoRA} ($p=0.00455$). Sympathetic coupling improves Oracle accuracy significantly across all 3 orders ($+0.30\,\text{pp}, p=0.038$; Blind-LI $+0.24\,\text{pp}, p=0.417$) and reveals clean semantic clusters in Figure~\ref{fig:s2b}(b) (e.g., \textsc{Amazon}$\leftrightarrow$\textsc{SST2/Yelp} $0.095$--$0.096$, \textsc{RTE}$\leftrightarrow$\textsc{MNLI} $0.105$, \textsc{DBPedia}$\leftrightarrow$\textsc{RTE} $-0.039$).
+
+\subsection{Suite 3: Open-Ended Continual Generation \& Direct Joint Gated OOD Pareto}
+\label{sec:s3}
+We evaluate 5 diverse open-ended generative tasks on frozen \textsc{Qwen2.5-1.5B} ($n=5$ orders): \textsc{SciQ} (\texttt{test}, Token F1), \textsc{SQuAD} (\texttt{validation}, Token F1), \textsc{DialogSum} (\texttt{test}, ROUGE-L), schema-disjoint \textsc{SQL-Gen} (Token F1), and \textsc{OPUS-100 De$\to$En} (\texttt{test}, chrF++).
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Suite 3: 5-Task Open-Ended Continual Generation on Qwen2.5-1.5B (Official Leak-Free Splits, $n=5$ Orders).} \textsc{CT-SFM} significantly beats \textsc{DCT-Random}, \textsc{Spatial-RandMask}, \textsc{LoRA-XS}, \textsc{Layer-Sparse-LoRA}, \textsc{Seq-LoRA}, and \textsc{O-LoRA} ($p \le 0.029$), while \textsc{Spatial-Probed (\texttt{cap=1})} leads Sub-Rank-1 generation due to localized factual recall on \textsc{SciQ} and $12\times$ larger \textsc{LoRA-Bank-FullR1} leads overall.}
+\label{tab:suite3}
+\small
+\setlength{\tabcolsep}{4.5pt}
+\resizebox{\textwidth}{!}{\begin{tabular}{l|rr|cccc}
+\toprule
+\textbf{Method} & \textbf{Train P.} & \textbf{Frz Basis} & \textbf{Blind-LI / Final} & \textbf{Oracle} & \textbf{BWT} & \textbf{$p$ vs.\ CT-SFM@256} \\
+\midrule
+Zero-Shot Base & 0 & 0 & 41.41 $\pm$ 0.00 & -- & 0.0 & $<0.0001$ \\
+O-LoRA (Full R1, 12$\times$) & 245,760 & 0 & 42.74 $\pm$ 4.54 & -- & $-13.29$ & 0.00771 (win) \\
+Seq-LoRA (Full R1, 12$\times$) & 245,760 & 0 & 50.40 $\pm$ 1.25 & -- & $-6.45$ & 0.02896 (win) \\
+FourierFT-Seq (12$\times$) & 245,760 & 0 & 53.79 $\pm$ 0.96 & -- & $-2.47$ & 0.10552 (tie) \\
+\midrule
+Layer-Sparse-LoRA@k256 & 30,720 & 0 & 48.68 $\pm$ 0.68 & 48.58 & 0.0 & 0.00058 (win) \\
+LoRA-XS-Bank@k256 & 20,480 & 786,432 & 49.13 $\pm$ 0.65 & 49.51 & 0.0 & 0.00004 (win) \\
+DCT-Random@k256 & 20,480 & 0 & 51.47 $\pm$ 0.36 & 51.56 & 0.0 & 0.00342 (win) \\
+Spatial-RandMask@k256 & 20,480 & 0 & 51.84 $\pm$ 0.60 & 51.90 & 0.0 & 0.00755 (win) \\
+VeRA-Bank@k256 ($d$-only) & 20,480 & 786,432 & 52.54 $\pm$ 0.53 & 52.60 & 0.0 & 0.61347 (tie) \\
+\textbf{CT-SFM@k256 (Ours)} & \textbf{20,480} & \textbf{0} & \textbf{52.69 $\pm$ 0.31} & \textbf{52.82} & \textbf{0.0} & -- \\
+\textbf{CT-SFM+Symp@k256 (Ours)} & \textbf{20,640} & \textbf{0} & \textbf{52.72 $\pm$ 0.31} & \textbf{52.86} & \textbf{0.0} & 0.16163 (tie) \\
+\textbf{CT-SFM@k1024 (Ours, 1/3 R1)} & \textbf{81,920} & \textbf{0} & \textbf{53.42 $\pm$ 0.16} & \textbf{53.49} & \textbf{0.0} & 0.00378 \\
+\textbf{Spatial-Probed@k256 (Ours \texttt{cap=1})} & \textbf{20,480} & \textbf{0} & \textbf{53.85 $\pm$ 0.32} & \textbf{53.89} & \textbf{0.0} & 0.00061 (loss) \\
+LoRA-Bank-FullR1@k3072 (12$\times$) & 245,760 & 0 & 55.40 $\pm$ 0.71 & 55.48 & 0.0 & 0.00182 (loss) \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig4_generative_and_joint_h3_pareto.pdf}
+\caption{\textbf{Suite 3: Open-Ended Generation \& Direct Joint Gated OOD Pareto (\textsc{Qwen2.5-1.5B}).} (a) Active \texttt{cap=1} probing (\textsc{Spatial-Probed} \& \textsc{CT-SFM}) outperforms all external Sub-Rank-1 baselines and sequential LoRA methods. (b) Direct joint gated ID-ACC vs.\ 500-\textsc{MMLU-Wrap} OOD preservation (Order~0): \textsc{Raw-Subspace} ($q=0.01$) preserves \textsc{MMLU-Wrap} at $65.6\%$ ($-0.0\,\text{pp}$ vs.\ frozen base) with gated ID $=53.39$, Pareto-dominating \textsc{BG-Subtracted}, \textsc{LI-Subspace}, \textsc{FourierFT-Seq} ($61.2\%$), \textsc{Seq-LoRA} ($62.8\%$), and \textsc{O-LoRA} ($39.2\%$).}
+\label{fig:s3}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig5_byte_pareto_and_task_profile.pdf}
+\caption{\textbf{True Byte-Level Efficiency \& Spectral-vs.-Spatial Diagnostic Profile.} (a) On 15-task \textsc{Qwen2.5-1.5B}, CT-SFM ($360\,\text{KB}$ true adapter bytes including \texttt{uint16} indices) sits on the upper-left Pareto frontier against $4.0\times$ larger \textsc{LoRA-Bank} ($1{,}440\,\text{KB}$) and $4.6\times$ larger \textsc{VeRA-Bank}/\textsc{LoRA-XS} ($1{,}656\,\text{KB}$). (b) Per-task Suite~3 breakdown (Order~0) shows \textsc{Spatial-Probed}'s advantage over \textsc{CT-SFM} is localized almost entirely to \textsc{SciQ} factual recall ($45.7$ vs.\ $41.7$), whereas \textsc{CT-SFM} leads on \textsc{SQuAD} ($66.7$ vs.\ $65.9$) and matches on \textsc{DialogSum}, \textsc{SQL-Gen}, and \textsc{OPUS}.}
+\label{fig:s5}
+\end{figure}
+
+\paragraph{Honest Spectral-vs.-Spatial Regime Discovery.}
+Table~\ref{tab:suite3} and Figure~\ref{fig:s5}(b) reveal an insightful scientific split. First, our core \texttt{cap=1} active probing mechanism beats every external Sub-Rank-1 baseline across both bases (\textsc{Spatial-Probed@k256} beats \textsc{VeRA-Bank} by $+1.31\,\text{pp}, p=0.0117$, \textsc{DCT-Random} by $+2.38\,\text{pp}, p=0.00011$, and \textsc{LoRA-XS} by $+4.72\,\text{pp}$). Second, unlike discriminative classification (Suites~2A/2B), \textsc{Spatial-Probed@k256} ($53.85$) beats \textsc{CT-SFM@k256} ($52.69, p=0.00061$) and even \textsc{CT-SFM@k1024} ($53.42, p=0.00931$), driven almost entirely by \textsc{SciQ} factual QA ($45.7$ vs.\ $41.7$ in Order~0), while \textsc{CT-SFM} edges \textsc{Spatial-Probed} on extractive \textsc{SQuAD} ($66.7$ vs.\ $65.9$). Third, $12\times$ larger \textsc{LoRA-Bank-FullR1} ($55.40$) outperforms all Sub-Rank-1 methods on complex sequence generation (e.g., \textsc{SQL-Gen} $88.0$ vs.\ $82.2$), confirming that Sub-Rank-1 adapters trade $\sim 1.5$--$2.7\,\text{pp}$ on generative syntax for $4\times$--$12\times$ compactness.
+
+\paragraph{Direct Joint Gated H3 OOD Preservation (Order~0).}
+Table~\ref{tab:h3} evaluates \emph{actual} gated ID generative accuracy at the exact same conformal level $q$ alongside \textsc{WikiText-2}, 500 \textsc{MMLU-Std/Wrap}, and 200 \textsc{GSM8K} false-activation rates. \textbf{\textsc{Raw-Subspace}} ($q=0.01$--$0.05$) preserves \textsc{MMLU-Wrap} at $65.4$--$65.6\%$ (base $65.6\%$) and \textsc{WikiText-2} PPL at $15.80$--$15.84$ (base $15.79$), whereas always-on \textsc{FourierFT-Seq} ($61.2\%$), \textsc{Seq-LoRA} ($62.8\%$), and \textsc{O-LoRA} ($39.2\%$, PPL $20.74$) degrade severely. Our diagnostic ablation directly validates Proposition~\ref{prop:li}: \textsc{BG-Subtracted} ($r_{\text{bg}}=1$) eliminates far-domain \textsc{GSM8K} false activation ($45.0\% \to 0.0\%$) at the cost of higher wrapper-matched \textsc{MMLU-Wrap} FA ($47.4\%$, dropping \textsc{MMLU-Wrap} to $63.4\%$), while \textsc{LI-Subspace} ($\gamma_{\text{li}}=0.5$) suffers causal threshold drift ($19.4\%$ ID false rejection at $q=0.05$ and $52.7\%$ at $q=0.20$), collapsing Task~0 (\textsc{SciQ}) from $41.7 \to 33.8$.
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Direct Joint Gated ID-ACC vs.\ OOD Preservation on Qwen2.5-1.5B (Suite 3, Order 0).} \textsc{Raw-Subspace} is exact, causal, and Pareto-optimal on Gated-ID, \textsc{WikiText-2}, and \textsc{MMLU-Wrap}; \textsc{BG-Subtracted} trades \textsc{MMLU-Wrap} FA for $0.0\%$ far-domain \textsc{GSM8K} FA; \textsc{LI-Subspace} empirically confirms Proposition~\ref{prop:li}'s causal threshold drift.}
+\label{tab:h3}
+\small
+\setlength{\tabcolsep}{3.8pt}
+\resizebox{\textwidth}{!}{\begin{tabular}{l|cc|cc|cc|c}
+\toprule
+\textbf{System / Gate (Order 0)} & \textbf{Gated ID} & \textbf{ID Rej\%} & \textbf{WT-PPL} & \textbf{WT FA\%} & \textbf{MMLU-Std} & \textbf{MMLU-Wrap (FA\%)} & \textbf{GSM8K FA\%} \\
+\midrule
+Frozen Base (Zero-Shot) & 41.41 & 100.0 & 15.79 & 0.0 & 65.4 & 65.6 (0.0) & 0.0 \\
+O-LoRA (Always-On) & 45.67 & 0.0 & 20.74 & 100.0 & 61.8 & 39.2 (100.0) & 100.0 \\
+Seq-LoRA (Always-On) & 48.91 & 0.0 & 15.95 & 100.0 & 65.0 & 62.8 (100.0) & 100.0 \\
+FourierFT-Seq (Always-On) & 53.20 & 0.0 & 16.25 & 100.0 & 66.0 & 61.2 (100.0) & 100.0 \\
+\midrule
+\textbf{CT-SFM@k1024 + Raw ($q{=}0.01$)} & \textbf{53.39} & 3.6 & \textbf{15.81} & 49.0 & \textbf{65.4} & \textbf{65.6 (9.8)} & 49.5 \\
+\textbf{CT-SFM@k1024 + Raw ($q{=}0.05$)} & \textbf{52.92} & 10.9 & \textbf{15.80} & 21.0 & \textbf{65.4} & \textbf{65.6 (8.8)} & 45.0 \\
+CT-SFM@k256 + Raw ($q{=}0.05$) & 52.34 & 10.9 & 15.81 & 21.0 & 65.4 & 65.4 (8.8) & 45.0 \\
+CT-SFM@k1024 + BG-Sub ($q{=}0.05$) & 52.21 & 11.0 & 15.84 & 17.5 & 66.2 & 63.4 (47.4) & \textbf{0.0} \\
+CT-SFM@k1024 + LI-Sub ($q{=}0.05$) & 49.89 & 19.4 & 15.84 & 17.0 & 65.8 & 63.4 (39.0) & \textbf{0.0} \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\section{Limitations \& Conclusion}
+\label{sec:limitations}
+\paragraph{Limitations.}
+We explicitly disclose five scope boundaries verified during our post-run audit: (1) \textbf{Wall-Clock Latency vs.\ Low-Rank GEMMs:} Although CT-SFM accelerates spectral PEFT by $27\times$--$991\times$ over $\mathcal{O}(d^2\log d)$ materialized 2D-FFT, FP32 1D-DCT/iDCT adds overhead over pure low-rank GEMMs ($1.52\times$ slower end-to-end training than \textsc{LoRA-Bank} on \textsc{Qwen2.5-0.5B}), and at large $k=2d$ ($d=12{,}288$) atomic \texttt{index\_add\_} is $16.8\%$ slower than Legacy CSR; (2) \textbf{Generative Capacity Gap vs.\ Full Rank-1:} On Suite~3 open-ended generation, $12\times$ larger \textsc{LoRA-Bank-FullR1} ($55.40$) retains a $+1.55$--$2.70\,\text{pp}$ margin over Sub-Rank-1 adapters ($52.69$--$53.85$), and \textsc{Spatial-Probed} outperforms 2D-DCT on localized factual recall (\textsc{SciQ}); (3) \textbf{Sympathetic Coupling Effect Size:} \textsc{CT-SFM+Symp} delivers consistent positive transfer in $6/6$ regimes and significant 15-task Oracle gain ($+0.30\,\text{pp}, p=0.038$), but Blind-LI gains ($+0.02$--$0.24\,\text{pp}$) are modest and non-significant ($p=0.16$--$0.61$) with $+5.6\%$--$28.5\%$ step-time overhead; (4) \textbf{Router Overhead \& Bottleneck:} On 15 tasks, \textsc{Raw-Subspace} routing ($87.1\%$) loses $\sim 9\,\text{pp}$ vs.\ Oracle and its shared state ($370\text{K}$ floats) exceeds adapter floats at 16-projection scope (though $\mathcal{O}(1)$ in layer depth); (5) \textbf{Backbone \& OOD Scope:} Experiments cover \textsc{Qwen2.5-0.5B/1.5B} top-8 square projections (\texttt{q\_proj, o\_proj}) and Order-0 H3 sweeps (with \textsc{GSM8K} measuring false-activation rate only). Extending to 7B+ backbones, non-Qwen architectures, and rectangular MLP projections is direct future work.
+
+\paragraph{Conclusion.}
+CT-SFM demonstrates that marrying matrix-free \texttt{rfft}/\texttt{irfft} spectral execution with coherent active probing and exact \texttt{cap=1} tonotopic lateral repulsion unlocks an ultra-compact Sub-Rank-1 continual learning frontier ($k \ll d$) with zero forgetting ($\text{BWT}=0.0$), zero frozen basis matrices, interpretable sympathetic forward transfer, and exact split-conformal OOD preservation.
+
+\FloatBarrier
+\bibliographystyle{plain}
+\begin{thebibliography}{10}
+\bibitem{balazy2024loraxs} K.~Ba{\l}azy, M.~Banaei, K.~Aberer, and J.~Tabor. LoRA-XS: Low-Rank Adaptation with Extremely Small Number of Parameters. \emph{arXiv:2405.17604}, 2024.
+\bibitem{gao2024fourierft} Z.~Gao, Q.~Wang, A.~Chen, Z.~Liu, B.~Wu, L.~Chen, and J.~Li. Parameter-Efficient Fine-Tuning with Discrete Fourier Transform. In \emph{ICML}, 2024.
+\bibitem{kopiczko2024vera} D.~J. Kopiczko, T.~Blankevoort, and Y.~M. Asano. VeRA: Vector-based Random Matrix Adaptation. In \emph{ICLR}, 2024.
+\bibitem{lingam2024svft} V.~Lingam, A.~Tejaswi, A.~Vavre, A.~Shetty, G.~K. Gudur, J.~Ghosh, A.~Dimakis, E.~Choi, A.~Bojchevski, and S.~Sanghavi. SVFT: Parameter-Efficient Fine-Tuning with Singular Vectors. In \emph{NeurIPS}, 2024.
+\bibitem{mcdonnell2023ranpac} M.~D. McDonnell, D.~Gong, A.~Parvaneh, E.~Abbasnejad, and A.~van~den~Hengel. RanPAC: Random Projections and Pre-trained Models for Continual Learning. In \emph{NeurIPS}, 2023.
+\bibitem{wang2023olora} X.~Wang, T.~Chen, Q.~Ge, H.~Xia, R.~Bao, R.~Zheng, Q.~Zhang, T.~Gui, and X.~Huang. Orthogonal Subspace Learning for Language Model Continual Learning. In \emph{Findings of EMNLP}, 2023.
+\bibitem{wang2023trace} X.~Wang, Y.~Zhang, T.~Chen, S.~Gao, S.~Jin, X.~Yang, Z.~Xi, R.~Zheng, Y.~Zou, T.~Gui, Q.~Zhang, and X.~Huang. TRACE: A Comprehensive Benchmark for Continual Learning in Large Language Models. \emph{arXiv:2310.06762}, 2023.
+\end{thebibliography}
+
+\clearpage
+\appendix
+\section{Exact FP32 Equivalence Unit Tests \& Dataset Provenance}
+\label{app:ut}
+
+\begin{table}[h]
+\centering
+\caption{\textbf{Exact FP32 Unit-Test Ledger (\texttt{suite1\_systems\_v2.json}).} Every matrix-free operator, inverse \texttt{irfft} (including odd $d=513$), exact \texttt{cap=1} rank, sympathetic gradient, mixed-batch serving, and AdamW frozen-parameter invariance passes before benchmarking.}
+\label{tab:ut}
+\small
+\resizebox{\textwidth}{!}{\begin{tabular}{l|cc}
+\toprule
+\textbf{Exact Unit-Test Invariant} & \textbf{$d = 896$} & \textbf{$d = 1536$} \\
+\midrule
+1D DCT-II (\texttt{rfft}) max abs error vs.\ dense $U$ & $1.43 \times 10^{-6}$ & $2.38 \times 10^{-6}$ \\
+1D iDCT-III (\texttt{irfft}) max abs error (even $d$ / odd $d{=}513$) & $1.19 \times 10^{-6}$ / $1.31 \times 10^{-6}$ & $2.03 \times 10^{-6}$ / $1.31 \times 10^{-6}$ \\
+2D-FFT separable baseline error vs.\ $U^\top S U$ & $2.86 \times 10^{-6}$ & $4.65 \times 10^{-6}$ \\
+\texttt{HairCellDCTFunction} fwd / $\nabla_x$ / rel.\ $\nabla_c$ error & $6.0\text{e-}7$ / $5.4\text{e-}7$ / $9.0\text{e-}7$ & $5.4\text{e-}7$ / $6.0\text{e-}7$ / $7.9\text{e-}7$ \\
+\texttt{assign\_tonotopic (cap=1)} exact matrix rank ($k=256$) & \textbf{256 / 256} & \textbf{256 / 256} \\
+Sympathetic fwd error / $\nabla_\beta$ rel.\ error / prior \texttt{.grad} & $6.0\text{e-}7$ / $1.55\text{e-}6$ / \texttt{None} & $5.7\text{e-}7$ / $3.0\text{e-}7$ / \texttt{None} \\
+Mixed-batch decode ($L{=}1$) / prefill ($L{=}16$) error & \textbf{0.0} / \textbf{0.0} & \textbf{0.0} / \textbf{0.0} \\
+AdamW ($\text{wd}=0.1$, 5 steps) frozen task drift & \textbf{0.0} & \textbf{0.0} \\
+Cached-vs.-live hidden-state diff ($h_{16}$ in S2A / $h_{20}$ in S3) & \textbf{0.000000} & \textbf{0.000000} \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\section{Unbiased 4-Point Hyperparameter Tuning \& Boundary Disclosures}
+\label{app:tuning}
+All tunable adapter families are selected strictly on Task~0's internal $200$-sample validation slice drawn from \texttt{train} (zero test-set peeking):
+\begin{itemize}[leftmargin=1.3em, itemsep=1.5pt]
+  \item \textbf{Suite 2A (\textsc{Qwen2.5-0.5B}):} \textsc{CT-SFM}, \textsc{DCT-Random}, \textsc{Spatial-Probed}, \textsc{Spatial-RandMask}, \textsc{VeRA-Bank} all selected interior $\text{lr}=0.01$ ($\alpha=10$); \textsc{CR-SFM} selected interior $0.003$; \textsc{LoRA-XS-Bank} interior $0.1$; \textsc{LoRA-Bank} interior $0.003$ ($\alpha=16$); \textsc{Layer-Sparse-LoRA} hit upper bound $0.01$ of $[3\text{e-}4, 1\text{e-}3, 3\text{e-}3, 1\text{e-}2]$ (causing the $k=1024$ depth-transfer collapse noted in Section~\ref{sec:s2a}). Classic sequential references in Suite~2A used standard fixed LRs (\textsc{O-LoRA} $1\text{e-}3$, \textsc{Seq-LoRA} $1\text{e-}3$, \textsc{FourierFT-Seq} $1\text{e-}2$), whereas Suites~2B and~3 tuned them via the same 4-point grid.
+  \item \textbf{Suite 2B (15-Task \textsc{Qwen2.5-1.5B}):} \textsc{O-LoRA} ($0.003$), \textsc{Layer-Sparse-LoRA} ($0.003$), \textsc{LoRA-Bank} ($0.003$), \textsc{VeRA-Bank} ($0.01$), \textsc{DCT-Random} ($0.03$), and \textsc{LoRA-XS-Bank} ($0.1$) hit interior optima; \textsc{CT-SFM}, \textsc{Spatial-Probed}, and \textsc{Spatial-RandMask} symmetrically hit the upper bound $0.1$ of $[3\text{e-}3, 1\text{e-}2, 3\text{e-}2, 1\text{e-}1]$, and \textsc{FourierFT-Seq} hit $0.03$ of $[1\text{e-}3..3\text{e-}2]$.
+  \item \textbf{Suite 3 (Generative \textsc{Qwen2.5-1.5B}):} 10 of 11 families hit strictly interior optima (\textsc{CT-SFM} $0.003$, \textsc{Spatial-Probed} $0.003$, \textsc{DCT-Random} $0.01$, \textsc{VeRA-Bank} $0.01$, \textsc{LoRA-XS-Bank} $0.1$, \textsc{Layer-Sparse-LoRA} $0.001$, \textsc{LoRA-Bank} $0.003$, \textsc{O-LoRA} $0.003$, \textsc{Seq-LoRA} $0.001$, \textsc{FourierFT-Seq} $0.001$); only \textsc{Spatial-RandMask} hit its upper bound $0.03$.
+\end{itemize}
+
+\section{Official Split Provenance (Zero Intra-Train Leakage)}
+Suite~2A uses official splits: \textsc{AG News} (\texttt{test}, 500), \textsc{DBPedia-4} (\texttt{test}, 500), \textsc{SST-2} (\texttt{validation}, 500), \textsc{Emotion-4} (\texttt{test}, 500), \textsc{MNLI} (\texttt{validation\_matched}, 498). Suite~2B adds 10 more official splits: \textsc{QNLI}, \textsc{QQP}, \textsc{RTE}, \textsc{MRPC}, \textsc{BoolQ} (\texttt{validation}, 250 each), and \textsc{Yelp}, \textsc{Amazon}, \textsc{IMDB}, \textsc{Tweet\_Irony}, \textsc{Tweet\_Off} (\texttt{test}, 250 each), with 36 verified globally unique single-token non-merging Qwen2.5 verbalizers. Suite~3 uses official \textsc{SciQ} (\texttt{test}), \textsc{SQuAD} (\texttt{validation}), \textsc{DialogSum} (\texttt{test}), \textsc{OPUS-100 De$\to$En} (\texttt{test}), and strictly schema-disjoint \textsc{SQL-Gen} (\texttt{sql\_schema\_overlap\_count = 0}), plus H3 OOD official \texttt{test} splits (\textsc{Salesforce/wikitext} 200 chunks, 500 stratified \textsc{cais/mmlu} across 5 Science + 5 Non-Science subjects, and 200 \textsc{openai/gsm8k} prompts).
+\end{document}
